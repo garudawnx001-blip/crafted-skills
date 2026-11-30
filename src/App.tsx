@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Opening, { shouldOpen } from './components/Opening'
 import { HashRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { flushSync } from 'react-dom'
@@ -6,8 +6,9 @@ import { Footer, Header, WhatsAppFab, useReveal } from './components/ui'
 import Home from './pages/Home'
 import { About, Affiliate, BundleDetail, Contact, Courses, FounderPage, NotFound, Terms } from './pages/Public'
 import { Forgot, Login, Signup } from './pages/Auth'
-import Checkout from './pages/Checkout'
-import Dashboard from './pages/Dashboard'
+// the logged-in area and checkout load in the background after the page is up, so the first screen needs less code
+const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => import('./pages/Dashboard')
+const Checkout = lazy(loadCheckout), Dashboard = lazy(loadDashboard)
 import { captureRef } from './lib/store'
 
 const APP = /^\/(dashboard|partner|studio|manage)(\/|$)/
@@ -22,6 +23,12 @@ function Frame() {
   const [opening, setOpening] = useState(OPEN_FIRST)
   const done = useCallback(() => setOpening(false), [])
   useReveal()
+  useEffect(() => {
+    const go = () => { loadDashboard(); loadCheckout() }
+    const w = window as Window & { requestIdleCallback?: (f: () => void) => number }
+    const t = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(go) : go()), 2500)
+    return () => clearTimeout(t)
+  }, [])
   useEffect(() => {
     const ref = new URLSearchParams(loc.search).get('ref') || new URLSearchParams(window.location.search).get('ref')
     if (ref) captureRef(ref, loc.pathname)
@@ -73,7 +80,7 @@ function Frame() {
   return <>
     {opening && <Opening onDone={done} />}
     {!app && !auth && <Header />}
-    <div className="page" key={loc.pathname}><Routes location={loc}>
+    <div className="page" key={loc.pathname}><Suspense fallback={null}><Routes location={loc}>
       <Route path="/" element={<Home />} />
       <Route path="/about" element={<About />} />
       <Route path="/founders/:slug" element={<FounderPage />} />
@@ -91,7 +98,7 @@ function Frame() {
       <Route path="/studio/*" element={<Dashboard />} />
       <Route path="/manage/*" element={<Dashboard />} />
       <Route path="*" element={<NotFound />} />
-    </Routes></div>
+    </Routes></Suspense></div>
     {!app && !auth && <Footer />}
     {!app && !auth && !loc.pathname.startsWith('/checkout') && <WhatsAppFab />}
   </>

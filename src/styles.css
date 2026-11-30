@@ -1132,3 +1132,14 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 @media (max-width:640px){.hero .arch{aspect-ratio:984/655;border-radius:22px}.hero .arch-in{clip-path:inset(100% 0 0 0 round 22px);animation-name:archInS}.hero .pic:before{border-radius:30px}.hero .arch img{object-position:50% 50%}}
 @media (min-width:641px) and (max-width:1100px){.hero .arch{aspect-ratio:984/655}.hero .arch img{object-position:50% 50%}}
 @keyframes archInS{to{clip-path:inset(0 0 0 0 round 22px)}}
+/* ===== faster first screen (same steps, about half the time) ===== */
+/* opening: mark draws, fills, wordmark rises, glides into the header - done by ~1.8s */
+.opening .lp{animation:lpDraw .5s cubic-bezier(.45,0,.2,1) calc(.03s + var(--n)*.05s) both,lpFill .25s ease calc(.4s + var(--n)*.03s) both}
+.opening .ow i>span{animation:owUp .45s cubic-bezier(.2,.8,.2,1) calc(.3s + var(--i)*.015s) both}
+.opening .ot{animation:otIn .35s ease .5s both}
+/* hero headings on every page: words rise quicker, same motion */
+.hw>span{animation-duration:.8s;animation-delay:calc(var(--hd) + 40ms + var(--i)*30ms)}
+.he{animation-duration:.75s;animation-delay:calc(var(--hd) + var(--d,0ms)*.6)}
+.swoosh path{animation-delay:calc(var(--hd) + .6s);animation-duration:.8s}
+.opening-on .hdr .nav,.opening-on .hdr .acts{animation-delay:calc(var(--hd) + .1s)}
+.opening-on .wa{animation-delay:calc(var(--hd) + .4s)}

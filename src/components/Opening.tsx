@@ -15,7 +15,7 @@ export const shouldOpen = () => {
   } catch { return false }
 }
 
-const GLIDE_AT = 2150, GLIDE_MS = 1350, HERO_DELAY = 2.95
+const GLIDE_AT = 1000, GLIDE_MS = 700, HERO_DELAY = 1.05
 
 export default function Opening({ onDone }: { onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null), logo = useRef<SVGSVGElement>(null), word = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null)
