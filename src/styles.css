@@ -1170,3 +1170,7 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .ob-logo{opacity:.9}.ob-logo .obw{width:150px;height:24px;display:block}
 /* founder page: the frame reveal starts only once the photo is ready (no empty box, no pop-in) */
 .fframe:not(.ready),.fframe:not(.ready) img,.fframe:not(.ready)~.fbadge{animation-play-state:paused}
+/* opening backdrop = the logo's own background: white centre fading to lavender at the edges */
+.opening{background:transparent}
+.opening .obg{position:absolute;inset:0;background:radial-gradient(circle farthest-corner at 50% 50%,#fff 0%,#fff 42%,#f6e6fd 66%,#ecd0fd 86%,#e8c4fd 100%)}
+.opening .lock{position:relative}

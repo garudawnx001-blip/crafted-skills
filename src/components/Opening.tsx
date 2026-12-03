@@ -51,7 +51,7 @@ export default function Opening({ onDone }: { onDone: () => void }) {
       }
       l.animate(kl, { duration: ms, easing: ease, fill: 'forwards' })
       w.animate(kw, { duration: ms, easing: ease, fill: 'forwards' })
-      r.animate([{ backgroundColor: 'rgba(255,255,255,1)' }, { backgroundColor: 'rgba(255,255,255,1)', offset: .55 }, { backgroundColor: 'rgba(255,255,255,0)' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' })
+      r.querySelector('.obg')?.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' })
       timers.push(window.setTimeout(finish, ms + 30))
     }
     timers.push(window.setTimeout(() => glide(GLIDE_MS), GLIDE_AT))
@@ -68,6 +68,7 @@ export default function Opening({ onDone }: { onDone: () => void }) {
     return () => { timers.forEach(clearTimeout); ev.forEach((e) => removeEventListener(e, skip)); removeEventListener('touchmove', lock); removeEventListener('wheel', lock) }
   }, [onDone])
   return <div ref={root} className={`opening ${fast ? 'fast' : ''}`} aria-hidden="true">
+    <div className="obg" />
     <div className="lock">
       <svg ref={logo} className="ol" viewBox={LOGO_VB}><LogoDefs id="olg" />{LOGO_PATHS.map((p, i) => <path key={i} className={`lp ${p.c}`} style={{ ['--n' as string]: i }} pathLength={1} d={p.d} fill="url(#olgm)" fillRule="evenodd" />)}</svg>
       <div ref={word} className="ow"><Wordmark className="owm" letters /></div>
