@@ -1148,8 +1148,23 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .opening .lp.h{stroke:#5a0fae}.opening .lp.l{stroke:#9a2ff0}.opening .lp.s{stroke:#8a2ce6}
 .opening .lp{animation:lpDraw .5s cubic-bezier(.45,0,.2,1) calc(.03s + var(--n)*.035s) both,lpFill .25s ease calc(.4s + var(--n)*.02s) both}
 .opening .ol{width:min(44vw,214px)}
-.cta-mark{width:62px;height:55px}.cta-mark path{fill:#fff}
 .fbadge .bm{width:35px;height:31px}
 @media (max-width:640px){.brand .bm{width:37px;height:33px}}
 .bcard .cn{font:400 22px/1.1 var(--display);color:var(--indigo)}
 .bx-t{font:400 26px/1.15 var(--display);color:var(--indigo)}
+/* logo lettering (traced from the client's logo) */
+.brand .bw{display:block;width:128px;height:20.4px;flex:none;overflow:visible}
+.brand{gap:9px}
+.ftr .brand .bw{width:140px;height:22.4px}
+.opening .ow{display:block}
+.opening .ow .owm{display:block;width:min(74vw,360px);height:auto;overflow:visible}
+.opening .ow .owm path{transform-box:fill-box;transform-origin:50% 100%;animation:owRise .45s cubic-bezier(.2,.8,.2,1) calc(.3s + var(--i)*.03s) both}
+@keyframes owRise{from{opacity:0;transform:translateY(55%)}to{opacity:1;transform:none}}
+.opening .ot{margin-top:12px}.opening .ot svg{display:block;width:min(74vw,360px);height:auto}
+.opening.fast .ow .owm path{animation-duration:.2s;animation-delay:0s}
+/* PC and phone "desktop site": menu links stay in the header (only phones get the menu button) */
+@media (min-width:761px) and (max-width:1100px){.nav{display:flex}.burger{display:none}.hdr .acts .hide-m{display:inline-flex}.nav a{padding:9px 12px}}
+@media (max-width:640px){.brand .bw{width:112px;height:17.9px}}
+/* closing call-to-action: the logo in its own colours on a white badge */
+.cta-mark{width:86px;height:76px;padding:12px;background:#fff;border-radius:22px;box-shadow:0 10px 30px rgba(20,0,60,.25);box-sizing:border-box}
+.ob-logo{opacity:.9}.ob-logo .obw{width:150px;height:24px;display:block}

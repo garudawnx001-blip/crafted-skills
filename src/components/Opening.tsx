@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { LOGO_PATHS, LOGO_VB } from '../data/logo'
-import { LogoDefs } from './ui'
+import { LOGO_PATHS, LOGO_VB, TAG_PATHS, TAG_VB } from '../data/logo'
+import { LogoDefs, Wordmark } from './ui'
 
 /* Opening: the Crafted Skills mark is drawn stroke by stroke, fills with colour, the
    wordmark rises — then the mark and the wordmark each glide into their exact places in
@@ -29,15 +29,13 @@ export default function Opening({ onDone }: { onDone: () => void }) {
     const glide = (ms: number) => {
       if (gliding) return; gliding = true
       const hb = document.getElementById('hdr-brand'), l = logo.current, w = word.current, r = root.current
-      const hm = hb?.querySelector('svg'), hw = hb?.querySelector('b')
+      const hm = hb?.querySelector('svg.bm'), hw = hb?.querySelector('svg.bw')
       if (!hm || !hw || !l || !w || !r) { finish(); return }
-      // swap per-letter wrappers for plain text so kerning matches the header exactly
-      w.innerHTML = 'Crafted <span class="s">Skills</span>'; w.style.display = 'block'
       const a = l.getBoundingClientRect(), b = hm.getBoundingClientRect()
       const s1 = b.width / a.width
       const dx1 = b.left + b.width / 2 - (a.left + a.width / 2), dy1 = b.top + b.height / 2 - (a.top + a.height / 2)
-      const c = w.getBoundingClientRect(), d = hw.getBoundingClientRect()
-      const s2 = parseFloat(getComputedStyle(hw).fontSize) / parseFloat(getComputedStyle(w).fontSize)
+      const c = (w.querySelector('svg') ?? w).getBoundingClientRect(), d = hw.getBoundingClientRect()
+      const s2 = d.width / c.width
       const dx2 = d.left - c.left, dy2 = d.top + d.height / 2 - (c.top + c.height / 2)
       const ease = 'cubic-bezier(.62,.01,.24,1)'
       tag.current?.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px)' }], { duration: Math.min(320, ms * .3), fill: 'forwards', easing: 'ease-out' })
@@ -72,8 +70,8 @@ export default function Opening({ onDone }: { onDone: () => void }) {
   return <div ref={root} className={`opening ${fast ? 'fast' : ''}`} aria-hidden="true">
     <div className="lock">
       <svg ref={logo} className="ol" viewBox={LOGO_VB}><LogoDefs id="olg" />{LOGO_PATHS.map((p, i) => <path key={i} className={`lp ${p.c}`} style={{ ['--n' as string]: i }} pathLength={1} d={p.d} fill={`url(#olg${p.c})`} fillRule="evenodd" />)}</svg>
-      <div ref={word} className="ow">{'Crafted Skills'.split('').map((ch, i) => <i key={i} className={i > 7 ? 's' : ''}><span style={{ ['--i' as string]: i }}>{ch === ' ' ? ' ' : ch}</span></i>)}</div>
-      <div ref={tag} className="ot">LEARN · CREATE · GROW</div>
+      <div ref={word} className="ow"><Wordmark className="owm" letters /></div>
+      <div ref={tag} className="ot"><svg viewBox={TAG_VB} aria-hidden="true">{TAG_PATHS.map((d, i) => <path key={i} d={d} fill="#45048a" fillRule="evenodd" />)}</svg></div>
     </div>
   </div>
 }

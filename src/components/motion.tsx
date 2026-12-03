@@ -1,3 +1,4 @@
+import { Wordmark } from './ui'
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 // The full experience runs on every phone (many Android phones switch animations off to save battery).
@@ -299,7 +300,7 @@ export function ScrollDeck({ head, children, after }: { head: ReactNode; childre
   </div>
 }
 
-function Mark3() { return <span className="ob-logo"><img src="img/mark.webp" alt="" loading="lazy" /><b>Crafted Skills</b></span> }
+function Mark3() { return <span className="ob-logo"><img src="img/mark.webp" alt="" loading="lazy" /><Wordmark className="obw" /></span> }
 
 /* Orbit: the course cards sit around a 3D ring that turns by itself, pausing a moment on each card.
    The turning is a Web Animation on transform only, so it runs on the graphics card (no main-thread work
