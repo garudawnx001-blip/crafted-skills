@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LOGO_PATHS, LOGO_VB } from '../data/logo'
+import { LogoDefs } from './ui'
 
 /* Opening: the Crafted Skills mark is drawn stroke by stroke, fills with colour, the
    wordmark rises — then the mark and the wordmark each glide into their exact places in
@@ -70,7 +71,7 @@ export default function Opening({ onDone }: { onDone: () => void }) {
   }, [onDone])
   return <div ref={root} className={`opening ${fast ? 'fast' : ''}`} aria-hidden="true">
     <div className="lock">
-      <svg ref={logo} className="ol" viewBox={LOGO_VB}>{LOGO_PATHS.map((p, i) => <path key={i} className={`lp ${p.c}`} style={{ ['--n' as string]: i }} pathLength={1} d={p.d} fillRule="evenodd" />)}</svg>
+      <svg ref={logo} className="ol" viewBox={LOGO_VB}><LogoDefs id="olg" />{LOGO_PATHS.map((p, i) => <path key={i} className={`lp ${p.c}`} style={{ ['--n' as string]: i }} pathLength={1} d={p.d} fill={`url(#olg${p.c})`} fillRule="evenodd" />)}</svg>
       <div ref={word} className="ow">{'Crafted Skills'.split('').map((ch, i) => <i key={i} className={i > 7 ? 's' : ''}><span style={{ ['--i' as string]: i }}>{ch === ' ' ? ' ' : ch}</span></i>)}</div>
       <div ref={tag} className="ot">LEARN · CREATE · GROW</div>
     </div>

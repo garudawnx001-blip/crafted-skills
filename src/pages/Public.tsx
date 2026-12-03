@@ -1,10 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ABOUT, AFFILIATE, BUNDLES, CONTACT, FOUNDERS, HOME, SITE, TERMS, inr } from '../data/site'
+import { ABOUT, AFFILIATE, BUNDLES, CONTACT, FOUNDERS, HOME, SITE, TERMS } from '../data/site'
 import { BundleCard, FbIcon, Icon, IgIcon, Mark, Seo, WaIcon, waLink } from '../components/ui'
 import { useMemo } from 'react'
 import { Showcase, SplitH } from '../components/motion'
-import { getProduct, ownsBundle, saveMessage, useStore } from '../lib/store'
+import { getProduct, saveMessage, useStore } from '../lib/store'
 import { Faq } from './Home'
 
 export function PageHero({ eyebrow, title, lead, children, crumbs }: { eyebrow?: string; title: ReactNode; lead?: ReactNode; children?: ReactNode; crumbs?: ReactNode }) {
@@ -43,13 +43,13 @@ export function About() {
 
 export function Courses() {
   const { db } = useStore()
-  const [q, setQ] = useState(''); const [f, setF] = useState<'all' | 'live' | 'u5' | 'p5'>('all')
+  const [q, setQ] = useState(''); const [f, setF] = useState<'all' | 'live'>('all')
   const pick = (k: typeof f) => setF(k)
   const trainer = db.courses.filter((c) => c.status === 'published').map((c) => getProduct('c-' + c.id)!).filter(Boolean)
   const list = useMemo(() => [...BUNDLES, ...trainer].filter((b) => {
     const t = q.trim().toLowerCase()
     const hit = !t || b.name.toLowerCase().includes(t) || b.courses.some((c) => c.name.toLowerCase().includes(t))
-    const ok = f === 'all' || (f === 'live' && b.courses.some((c) => c.status === 'Available now')) || (f === 'u5' && b.price <= 5999) || (f === 'p5' && b.price > 5999)
+    const ok = f === 'all' || (f === 'live' && b.courses.some((c) => c.status === 'Available now'))
     return hit && ok
   }), [q, f, trainer])
   return <>
@@ -58,7 +58,7 @@ export function Courses() {
     <section className="sec tight" style={{ paddingTop: 8 }}><div className="wrap">
       <div className="toolbar">
         <label className="search"><Icon n="search" s={19} /><input className="input" placeholder="Search a skill, e.g. Graphic Designing" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search courses" /></label>
-        <div className="pills" role="group" aria-label="Filter">{([['all', 'All bundles'], ['live', 'Available now'], ['u5', 'Up to ₹5,999'], ['p5', 'Above ₹5,999']] as const).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}</div>
+        <div className="pills" role="group" aria-label="Filter">{([['all', 'All bundles'], ['live', 'Available now']] as const).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}</div>
       </div>
       {list.length ? <div className="crs-show"><Showcase key={q.trim().toLowerCase() + f} count={list.length} head={<p className="muted" style={{ fontSize: 15 }}>{list.length === BUNDLES.length && !q ? 'All bundles' : `${list.length} bundle${list.length > 1 ? 's' : ''} found`} · swipe or use the arrows</p>}>{list.map((b, i) => <BundleCard key={b.slug} b={b} eager={i < 3} />)}</Showcase></div>
         : <div className="panel"><div className="empty"><div className="ei"><Icon n="search" /></div><h3>No bundle matches “{q}”</h3><p>Try another skill, or ask us on WhatsApp which bundle fits you.</p></div></div>}
@@ -94,15 +94,14 @@ export function FounderPage() {
 }
 
 export function BundleDetail() {
-  const { slug = '' } = useParams(); const { user } = useStore()
+  const { slug = '' } = useParams()
   const b = getProduct(slug)
   if (!b) return <NotFound />
-  const owned = ownsBundle(slug, user)
   const live = b.courses.filter((c) => c.status === 'Available now').length
-  const buy = owned ? <Link to="/dashboard/learning" className="btn btn-p btn-block">Go to my learning</Link> : <Link to={`/checkout/${b.slug}`} className="btn btn-p btn-block">Enroll now</Link>
-  const includes = ['Learn in Kannada', 'Beginner-Friendly', 'Practical Learning', 'Your own learning dashboard', 'Certificate on completion', '24-hour refund policy']
+  const buy = <a href={waLink(`Hi Crafted Skills, I would like to join ${b.name}. Please share the details.`)} target="_blank" rel="noopener" className="btn btn-p btn-block">Enquire on WhatsApp</a>
+  const includes = ['Learn in Kannada', 'Beginner-Friendly', 'Practical Learning', 'Guidance from Vaishnavi & Rachana', 'Certificate on completion']
   return <div className="has-mbuy">
-    <Seo title={`${b.name} – ${inr(b.price)} | Crafted Skills`} desc={`${b.name}: ${b.courses.map((c) => c.name).join(', ')}. Learn in Kannada with Crafted Skills.`} />
+    <Seo title={`${b.name} | Crafted Skills (CraftedSkills)`} desc={`${b.name}: ${b.courses.map((c) => c.name).join(', ')}. Learn in Kannada with Crafted Skills.`} />
     <section className="dhero"><div className="wrap dgrid"><div>
       <div className="crumbs"><Link to="/">Home</Link> / <Link to="/courses">Courses</Link> / {b.name}</div>
       <span className="eyebrow">{b.slug.startsWith('c-') ? 'Course' : 'Course bundle'}</span>
@@ -114,24 +113,22 @@ export function BundleDetail() {
       <div className="dmain">
         <div><h2>What you'll learn</h2><div className="learn">{b.courses.map((c) => <div key={c.name}><Icon n="check" s={18} /><span>{c.name}{c.status !== 'Available now' ? ' (coming soon)' : ''}</span></div>)}</div></div>
         <div><h2>Courses in this bundle</h2><div className="curr">{b.courses.map((c, i) => <div className="row" key={c.name}><span className="n">{String(i + 1).padStart(2, '0')}</span><b>{c.name}</b><span className={`st ${c.status === 'Available now' ? 'live' : 'soon'}`}>{c.status}</span></div>)}</div>
-          <p className="dim" style={{ marginTop: 12, fontSize: 14 }}>New courses unlock in your dashboard as soon as they're released.</p></div>
+          <p className="dim" style={{ marginTop: 12, fontSize: 14 }}>Courses marked coming soon will be added as soon as they're released.</p></div>
         <div><h2>This bundle includes</h2><div className="learn">{includes.map((x) => <div key={x}><Icon n="check" s={18} /><span>{x}</span></div>)}</div></div>
         <div><h2>Your mentors</h2><div className="mentors">{FOUNDERS.map((f) => <Link to={`/founders/${f.name.toLowerCase()}`} className="mentor" key={f.name}><img src={f.photo} alt={f.name} loading="lazy" /><div><b>{f.name}</b><span>{f.role} · {f.place}</span></div></Link>)}</div></div>
-        <div><h2>Refund policy</h2><div className="alert info">{TERMS.sections[1].list!.slice(0, 2).join(' ')} <Link to="/terms" className="link">Read terms</Link></div></div>
       </div>
       <aside className="buybox">
         <img src={b.image} alt="" width="1200" height="391" />
         <div className="in">
-          <div className="price" style={{ fontSize: 40 }}>{inr(b.price)}</div>
-          <div className="dim" style={{ fontSize: 14 }}>One-time payment · learn at your own pace</div>
+          <div className="bx-t">{b.courses.length} courses · Kannada</div>
+          <div className="dim" style={{ fontSize: 14 }}>Learn at your own pace with guidance from our mentors</div>
           <ul>{includes.slice(0, 5).map((x) => <li key={x}><Icon n="check" s={18} />{x}</li>)}</ul>
           {buy}
-          <a href={waLink(`Hi Crafted Skills, I have a question about ${b.name}.`)} target="_blank" rel="noopener" className="btn btn-g btn-block" style={{ marginTop: 10 }}>Ask on WhatsApp</a>
-          <p className="dim center" style={{ fontSize: 13, marginTop: 14 }}>24-hour refund policy · Secure checkout</p>
+          <a href={`tel:+${SITE.phoneRaw}`} className="btn btn-g btn-block" style={{ marginTop: 10 }}>Call {SITE.phone}</a>
         </div>
       </aside>
     </div></section>
-    <div className="mbuy"><div><div className="price" style={{ fontSize: 26 }}>{inr(b.price)}</div><div className="dim" style={{ fontSize: 12.5 }}>{b.courses.length} courses · Kannada</div></div><div style={{ minWidth: 170 }}>{buy}</div></div>
+    <div className="mbuy"><div><div className="bx-t" style={{ fontSize: 19 }}>{b.name}</div><div className="dim" style={{ fontSize: 12.5 }}>{b.courses.length} courses · Kannada</div></div><div style={{ minWidth: 170 }}>{buy}</div></div>
   </div>
 }
 

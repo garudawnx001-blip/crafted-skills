@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { SITE, type Bundle, inr } from '../data/site'
-import { LOGO_PATHS, LOGO_VB } from '../data/logo'
-import { logOut, useStore } from '../lib/store'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { BUNDLES, SITE, type Bundle } from '../data/site'
+import { LOGO_GRAD, LOGO_PATHS, LOGO_VB } from '../data/logo'
 
 const P = (d: string) => <path d={d} />
 const icons: Record<string, ReactNode> = {
@@ -44,8 +43,12 @@ export const FbIcon = () => <svg viewBox="0 0 24 24" fill="currentColor"><path d
 
 export const waLink = (msg = 'Hi Crafted Skills, I would like to know more about your courses.') => `https://wa.me/${SITE.phoneRaw}?text=${encodeURIComponent(msg)}`
 
+export function LogoDefs({ id }: { id: string }) {
+  return <defs>{(Object.keys(LOGO_GRAD) as (keyof typeof LOGO_GRAD)[]).map((k) => <linearGradient key={k} id={`${id}${k}`} x1="0" y1="0" x2={k === 'h' ? 1 : 0} y2="1">{LOGO_GRAD[k].map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}</linearGradient>)}</defs>
+}
 export function Mark({ className = 'bm' }: { className?: string }) {
-  return <svg className={className} viewBox={LOGO_VB} aria-hidden="true">{LOGO_PATHS.map((p, i) => <path key={i} className={p.c} d={p.d} fillRule="evenodd" />)}</svg>
+  const id = 'lg' + useId().replace(/[^a-zA-Z0-9]/g, '')
+  return <svg className={className} viewBox={LOGO_VB} aria-hidden="true"><LogoDefs id={id} />{LOGO_PATHS.map((p, i) => <path key={i} className={p.c} d={p.d} fill={`url(#${id}${p.c})`} fillRule="evenodd" />)}</svg>
 }
 export function Brand({ id }: { id?: string }) {
   return <Link to="/" className="brand" id={id} aria-label="Crafted Skills home"><Mark /><b>Crafted <span>Skills</span></b></Link>
@@ -72,16 +75,14 @@ export function useReveal() {
   }, [])
 }
 
-const NAV = [['/courses', 'Courses'], ['/affiliate', 'Affiliate'], ['/about', 'About us'], ['/contact', 'Contact us']] as const
+const NAV = [['/courses', 'Courses'], ['/about', 'About us'], ['/contact', 'Contact us']] as const
 
 export function Header() {
-  const { user } = useStore()
   const [scrolled, setScrolled] = useState(false)
   const [hide, setHide] = useState(false)
   const [open, setOpen] = useState(false)
-  const [menu, setMenu] = useState(false)
-  const loc = useLocation(); const nav = useNavigate()
-  useEffect(() => { setOpen(false); setMenu(false) }, [loc.pathname])
+  const loc = useLocation()
+  useEffect(() => { setOpen(false) }, [loc.pathname])
   useEffect(() => {
     // Hidden while scrolling down; it returns only after a deliberate upward scroll (~70px),
     // so small finger jitters and momentum never bring it back. Always shown near the top.
@@ -95,34 +96,20 @@ export function Header() {
     on(); window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on)
   }, [])
   useEffect(() => { document.documentElement.style.overflow = open ? 'hidden' : ''; return () => { document.documentElement.style.overflow = '' } }, [open])
-  const dash = '/dashboard'
   return <>
     <header className={`hdr ${scrolled || open ? 'scrolled' : ''} ${hide && !open ? 'hide' : ''}`}>
       <div className="wrap hdr-in">
         <Brand id="hdr-brand" />
         <nav className="nav" aria-label="Main">{NAV.map(([to, l]) => <NavLink key={to} to={to} className={({ isActive }) => isActive ? 'on' : ''}>{l}</NavLink>)}</nav>
         <div className="acts">
-          {user ? <div className="menu">
-            <button className="avatar" onClick={() => setMenu(!menu)} aria-label="Account menu" aria-expanded={menu}>{user.name.slice(0, 1).toUpperCase()}</button>
-            {menu && <div className="drop" role="menu">
-              <div className="who"><b>{user.name}</b><small>{user.email}</small></div>
-              <Link to="/dashboard">Dashboard</Link>
-              {user.roles.includes('affiliate') && <Link to="/partner">Affiliate dashboard</Link>}
-              <Link to="/dashboard/profile">Profile</Link>
-              <button onClick={() => { logOut(); nav('/') }}>Log out</button>
-            </div>}
-          </div> : <>
-            <Link to="/login" className="btn btn-g btn-sm hide-m">Log in</Link>
-            <Link to="/signup" className="btn btn-p btn-sm hide-m">Sign up</Link>
-          </>}
-          {user && <Link to={dash} className="btn btn-p btn-sm hide-m">Dashboard</Link>}
+          <Link to="/courses" className="btn btn-p btn-sm hide-m">Explore courses</Link>
           <button className={`burger ${open ? 'x' : ''}`} onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><i /></button>
         </div>
       </div>
     </header>
     <div className={`mnav ${open ? 'open' : ''}`} aria-hidden={!open}>
       {[['/', 'Home'], ...NAV].map(([to, l], i) => <Link key={to} className="m" to={to} style={{ transitionDelay: open ? `${60 + i * 45}ms` : '0ms' }} tabIndex={open ? 0 : -1}>{l}</Link>)}
-      <div className="acts">{user ? <><Link className="btn btn-g" to={dash} tabIndex={open ? 0 : -1}>Dashboard</Link><button className="btn btn-p" onClick={() => { logOut(); nav('/') }} tabIndex={open ? 0 : -1}>Log out</button></> : <><Link className="btn btn-g" to="/login" tabIndex={open ? 0 : -1}>Log in</Link><Link className="btn btn-p" to="/signup" tabIndex={open ? 0 : -1}>Sign up</Link></>}</div>
+      <div className="acts"><a className="btn btn-p" href={waLink()} target="_blank" rel="noopener" tabIndex={open ? 0 : -1}>Chat on WhatsApp</a></div>
     </div>
   </>
 }
@@ -136,9 +123,9 @@ export function Footer() {
           <p className="muted" style={{ marginTop: 16, maxWidth: 320 }}>Crafted Skills – Learn in Kannada. Grow with Skills. Build Your Dreams from Home.</p>
           <div className="soc"><a href={SITE.instagram} target="_blank" rel="noopener" aria-label="Instagram"><IgIcon /></a><a href={SITE.facebook} target="_blank" rel="noopener" aria-label="Facebook"><FbIcon /></a><a href={waLink()} target="_blank" rel="noopener" aria-label="WhatsApp" style={{ color: '#25d366' }}><svg viewBox="0 0 32 32" fill="currentColor" width="19" height="19"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3z" /></svg></a></div>
         </div>
-        <div><h4>Platform</h4><ul><li><Link to="/courses">Course bundles</Link></li><li><Link to="/affiliate">Affiliate program</Link></li><li><Link to="/dashboard">My learning</Link></li><li><Link to="/partner">Affiliate dashboard</Link></li></ul></div>
+        <div><h4>Courses</h4><ul><li><Link to="/courses">Course bundles</Link></li>{BUNDLES.slice(0, 3).map((b) => <li key={b.slug}><Link to={`/courses/${b.slug}`}>{b.name}</Link></li>)}</ul></div>
         <div><h4>Company</h4><ul><li><Link to="/about">About us</Link></li><li><Link to="/contact">Contact us</Link></li><li><Link to="/terms">Terms and Conditions</Link></li></ul></div>
-        <div><h4>Contact</h4><ul><li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li><li><a href={`tel:+${SITE.phoneRaw}`}>{SITE.phone}</a></li><li><a href={waLink()} target="_blank" rel="noopener">WhatsApp us</a></li></ul></div>
+        <div><h4>Contact</h4><ul><li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li><li><a href={`tel:+${SITE.phoneRaw}`}>{SITE.phone}</a></li><li><a href={waLink()} target="_blank" rel="noopener">WhatsApp us</a></li><li><a href={SITE.instagram} target="_blank" rel="noopener">Instagram</a></li><li><a href={SITE.facebook} target="_blank" rel="noopener">Facebook</a></li></ul></div>
       </div>
       <div className="bot"><span>© {new Date().getFullYear()} Crafted Skills. All rights reserved.</span><span>Crafted Skills, also written CraftedSkills · Karnataka, India</span></div>
     </div>
@@ -159,7 +146,7 @@ export function BundleCard({ b, eager }: { b: Bundle; eager?: boolean }) {
     <div className="bd">
       <h3><Link to={`/courses/${b.slug}`}>{b.name}</Link></h3>
       <ul>{b.courses.map((c) => <li key={c.name}><span>{c.name}</span><span className={`st ${c.status === 'Available now' ? 'live' : 'soon'}`}>{c.status}</span></li>)}</ul>
-      <div className="ft"><div><div className="price">{inr(b.price)}</div><div className="dim" style={{ fontSize: 13 }}>{b.courses.length} courses · {live ? `${live} available now` : 'launching soon'}</div></div>
+      <div className="ft"><div><div className="cn">{b.courses.length} courses</div><div className="dim" style={{ fontSize: 13 }}>{live ? `${live} available now` : 'Launching soon'} · Kannada</div></div>
         <Link className="btn btn-p btn-sm" to={`/courses/${b.slug}`}>View bundle</Link>
       </div>
     </div>

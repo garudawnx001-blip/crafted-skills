@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Opening, { shouldOpen } from './components/Opening'
-import { HashRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { Footer, Header, WhatsAppFab, useReveal } from './components/ui'
 import Home from './pages/Home'
@@ -11,6 +11,9 @@ const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => imp
 const Checkout = lazy(loadCheckout), Dashboard = lazy(loadDashboard)
 import { captureRef } from './lib/store'
 
+// Launch phase (Dec 2026): no log in / sign up, no prices, no checkout, no affiliate pages.
+// Set to true to bring accounts, checkout, dashboards and the affiliate program back.
+const ACCOUNTS = false
 const APP = /^\/(dashboard|partner|studio|manage)(\/|$)/
 const AUTH = /^\/(login|signup|forgot)(\/|$)/
 
@@ -24,6 +27,7 @@ function Frame() {
   const done = useCallback(() => setOpening(false), [])
   useReveal()
   useEffect(() => {
+    if (!ACCOUNTS) return
     const go = () => { loadDashboard(); loadCheckout() }
     const w = window as Window & { requestIdleCallback?: (f: () => void) => number }
     const t = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(go) : go()), 2500)
@@ -86,17 +90,19 @@ function Frame() {
       <Route path="/founders/:slug" element={<FounderPage />} />
       <Route path="/courses" element={<Courses />} />
       <Route path="/courses/:slug" element={<BundleDetail />} />
-      <Route path="/affiliate" element={<Affiliate />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/terms" element={<Terms />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<Signup />} />
-      <Route path="/forgot" element={<Forgot />} />
-      <Route path="/checkout/:slug" element={<Checkout />} />
-      <Route path="/dashboard/*" element={<Dashboard />} />
-      <Route path="/partner/*" element={<Dashboard />} />
-      <Route path="/studio/*" element={<Dashboard />} />
-      <Route path="/manage/*" element={<Dashboard />} />
+      {ACCOUNTS ? <>
+        <Route path="/affiliate" element={<Affiliate />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot" element={<Forgot />} />
+        <Route path="/checkout/:slug" element={<Checkout />} />
+        <Route path="/dashboard/*" element={<Dashboard />} />
+        <Route path="/partner/*" element={<Dashboard />} />
+        <Route path="/studio/*" element={<Dashboard />} />
+        <Route path="/manage/*" element={<Dashboard />} />
+      </> : ['/affiliate', '/login', '/signup', '/forgot', '/checkout/*', '/dashboard/*', '/partner/*', '/studio/*', '/manage/*'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
       <Route path="*" element={<NotFound />} />
     </Routes></Suspense></div>
     {!app && !auth && <Footer />}

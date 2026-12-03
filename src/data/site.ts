@@ -200,7 +200,5 @@ export const FAQ = [
   { q: 'What is Crafted Skills?', a: ABOUT.intro[0] },
   { q: 'Who can join the courses?', a: 'Homemakers, students & beginners, working professionals and aspiring entrepreneurs. ' + WHY[1].d },
   { q: 'Are the classes in Kannada?', a: 'Yes. ' + ABOUT.intro[1] },
-  { q: 'What is the refund policy?', a: TERMS.sections[1].list![0] + ' ' + TERMS.sections[1].list![1] },
-  { q: 'How does the affiliate program work?', a: AFFILIATE.line + ' Sign up as an affiliate, copy your personal link from your dashboard and share it. Every sign-up and purchase from your link is tracked in your dashboard.' },
   { q: 'Is it Crafted Skills or CraftedSkills?', a: 'Both — Crafted Skills is also written CraftedSkills. Our official website is craftedskills.in.' },
 ]

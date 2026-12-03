@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ABOUT, AFFILIATE, ALL_SKILLS, BUNDLES, FAQ, FOUNDERS, HOME, SITE, TESTIMONIALS, WHO, WHY } from '../data/site'
-import { Count, GrowIn, Orbit, Parallax, Rail, ScrollWords, SplitH, Steps, TiltIn, useHeroScroll } from '../components/motion'
+import { ABOUT, ALL_SKILLS, BUNDLES, FAQ, FOUNDERS, HOME, SITE, TESTIMONIALS, WHO, WHY } from '../data/site'
+import { Count, GrowIn, Orbit, Parallax, Rail, ScrollWords, SplitH, useHeroScroll } from '../components/motion'
 import { BundleCard, Icon, Mark, Seo } from '../components/ui'
 
 const d = (ms: number) => ({ ['--d' as string]: ms + 'ms' })
@@ -20,12 +20,12 @@ function Hero() {
         <p className="lead he" style={d(180)}>{HOME.heroIntro}</p>
         <div className="ctas he" style={d(270)}>
           <Link to="/courses" className="btn btn-p">Explore Our Courses <svg className="arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 10h12M11 5l5 5-5 5" /></svg></Link>
-          <Link to="/affiliate" className="btn btn-g">Become an Affiliate</Link>
+          <Link to="/contact" className="btn btn-g">Contact us</Link>
         </div>
         <div className="facts he" style={d(360)}>
           <div><b><Count to={BUNDLES.length} hero /></b><span>course bundles</span></div>
           <div><b className="kn" lang="kn">ಕನ್ನಡ</b><span>classes in Kannada</span></div>
-          <div><b><Count to={24} hero /> hr</b><span>refund policy</span></div>
+          <div><b><Count to={new Set(ALL_SKILLS).size} hero /></b><span>skills to learn</span></div>
         </div>
       </div>
       <div className="pic">
@@ -50,32 +50,6 @@ function Marquee() {
   return <div className="marq" aria-label="Skills you can learn">
     <div className="track">{[...list, ...list].map((s, i) => <span key={i} aria-hidden={i >= list.length}>{s}</span>)}</div>
   </div>
-}
-
-function PlatformPreview() {
-  return <TiltIn><div className="frame"><div className="frame-in console">
-    <div className="top"><span className="live">My learning</span><span className="pill kn" lang="kn">ಕನ್ನಡ</span></div>
-    {BUNDLES.slice(1, 4).map((b, i) => <div className="dp-card" key={b.slug}>
-      <img src={b.image} alt="" loading="lazy" width="1200" height="391" />
-      <div><b>{b.name}</b><p>{b.courses.length} courses · {['Continue', 'Start', 'Start'][i]}</p><div className="prog"><i style={{ width: [64, 18, 6][i] + '%' }} /></div></div>
-    </div>)}
-  </div></div></TiltIn>
-}
-
-function Console() {
-  const bars = [3, 5, 4, 7, 6, 9, 8, 11, 9, 12, 14, 13, 16, 18]
-  return <div className="frame rv grow"><div className="frame-in console">
-    <div className="top"><span className="live">Affiliate dashboard</span><span className="pill">Sample data</span></div>
-    <div className="kpis">
-      <div className="kpi"><small>Link clicks</small><b><Count to={248} /></b><em>visits from your link</em></div>
-      <div className="kpi"><small>Sign-ups</small><b><Count to={36} /></b><em>people who joined</em></div>
-      <div className="kpi"><small>Sales</small><b><Count to={14} /></b><em>bundles bought</em></div>
-      <div className="kpi"><small>Sales value</small><b><Count to={58486} prefix="₹" /></b><em>commission to your UPI</em></div>
-    </div>
-    <div className="chart"><div className="lg"><span><i style={{ background: 'var(--indigo)' }} />Clicks</span><span><i style={{ background: 'var(--vio2)' }} />Sales</span></div>
-      <svg viewBox="0 0 280 100" preserveAspectRatio="none">{bars.map((v, i) => <g key={i} className="gbar" style={{ ['--j' as string]: i }}><rect x={i * 20 + 3} y={100 - v * 5.5} width="8" height={v * 5.5} rx="2" fill="#320182" /><rect x={i * 20 + 12} y={100 - v * 2} width="5" height={v * 2} rx="2" fill="#b363f3" /></g>)}</svg>
-    </div>
-  </div></div>
 }
 
 function Testimonials() {
@@ -112,7 +86,7 @@ export default function Home() {
   useHeroScroll()
   return <>
     <div className="sprog" aria-hidden="true" />
-    <Seo title="Crafted Skills (CraftedSkills) | Learn Digital Skills in Kannada" desc="Crafted Skills – learn practical digital skills in Kannada and build your dreams from home. Course bundles, affiliate program and student dashboard. Karnataka." />
+    <Seo title="Crafted Skills (CraftedSkills) | Learn Digital Skills in Kannada" desc="Crafted Skills – learn practical digital skills in Kannada and build your dreams from home. Course bundles in Kannada, by founders Vaishnavi and Rachana. Karnataka." />
     <Hero />
     <Marquee />
 
@@ -122,30 +96,6 @@ export default function Home() {
           {BUNDLES.map((b) => <BundleCard key={b.slug} b={b} eager />)}
         </Orbit>
         <p className="center" style={{ marginTop: 6 }}><Link to="/courses" className="btn btn-g">Compare all {BUNDLES.length} bundles</Link></p>
-      </div>
-    </section>
-
-    <section className="sec">
-      <div className="wrap split">
-        <div className="rv">
-          <span className="eyebrow">The platform</span>
-          <SplitH text={HOME.introTitle} style={{ margin: '12px 0 16px' }} />
-          <p className="lead">{HOME.introText}</p>
-          <div className="tiles stg"><div><Icon n="book" />Your own learning dashboard</div><div><Icon n="rupee" />Affiliate dashboard</div><div><Icon n="award" />Certificates</div></div>
-          <div className="ctas"><Link to="/signup" className="btn btn-p">Create free account</Link><Link to="/about" className="btn btn-g">About Crafted Skills</Link></div>
-        </div>
-        <PlatformPreview />
-      </div>
-    </section>
-
-    <section className="sec tint">
-      <div className="wrap">
-        <div className="head center rv"><span className="eyebrow">How it works</span><SplitH text="3 steps to get started" /></div>
-        <Steps>
-          <div className="card step"><span className="no">01</span><div className="ic"><Icon n="user" /></div><h3>Create your account</h3><p>Sign up in a minute and choose the course bundle that fits your goal.</p></div>
-          <div className="card step hot"><span className="no">02</span><div className="ic"><Icon n="play" /></div><h3>Learn in Kannada</h3><p>{WHY[2].d} Learn at your own pace from your dashboard.</p></div>
-          <div className="card step"><span className="no">03</span><div className="ic"><Icon n="rupee" /></div><h3>Recommend &amp; earn</h3><p>{AFFILIATE.line}</p></div>
-        </Steps>
       </div>
     </section>
 
@@ -191,18 +141,6 @@ export default function Home() {
       </div>
     </section>
 
-    <section className="sec">
-      <div className="wrap g2" style={{ alignItems: 'center' }}>
-        <div className="rv">
-          <span className="eyebrow">Affiliate program</span>
-          <SplitH text="Share, track and earn from your own dashboard" style={{ margin: '12px 0 16px' }} />
-          <p className="lead">{AFFILIATE.line} Every click, sign-up and sale from your link shows up in your dashboard, and payouts go to your UPI or bank account.</p>
-          <div className="ctas"><Link to="/signup?role=affiliate" className="btn btn-p">Become an Affiliate</Link><Link to="/affiliate" className="btn btn-g">How it works</Link></div>
-        </div>
-        <Console />
-      </div>
-    </section>
-
     <section className="sec tint">
       <div className="wrap"><Testimonials /></div>
     </section>
@@ -219,8 +157,8 @@ export default function Home() {
         <Mark className="bm cta-mark" />
         <SplitH text={HOME.closingTitle} style={{ marginTop: 18 }} />
         <p className="lead" style={{ maxWidth: '34em', margin: '16px auto 0' }}>{HOME.closingText}</p>
-        <div className="ctas"><Link to="/courses" className="btn btn-w">Explore Our Courses</Link><Link to="/signup" className="btn btn-o">Create free account</Link></div>
-        <div className="trust"><span>Learn in Kannada</span><span>24-hour refund policy</span><span>Secure checkout</span></div>
+        <div className="ctas"><Link to="/courses" className="btn btn-w">Explore Our Courses</Link><a className="btn btn-o" href={SITE.instagram} target="_blank" rel="noopener">Follow on Instagram</a><a className="btn btn-o" href={SITE.facebook} target="_blank" rel="noopener">Facebook</a></div>
+        <div className="trust"><span>Learn in Kannada</span><span>Beginner-friendly</span><span>Mentors from Karnataka</span></div>
       </div>
     </GrowIn></section>
   </>
