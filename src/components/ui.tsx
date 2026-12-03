@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { BUNDLES, SITE, type Bundle } from '../data/site'
-import { LOGO_GRAD, LOGO_PATHS, LOGO_VB, WORD_GRAD, WORD_PATHS, WORD_VB } from '../data/logo'
+import { LOGO_PATHS, LOGO_VB, WORD_PATHS, WORD_VB } from '../data/logo'
 
 const P = (d: string) => <path d={d} />
 const icons: Record<string, ReactNode> = {
@@ -43,17 +43,19 @@ export const FbIcon = () => <svg viewBox="0 0 24 24" fill="currentColor"><path d
 
 export const waLink = (msg = 'Hi Crafted Skills, I would like to know more about your courses.') => `https://wa.me/${SITE.phoneRaw}?text=${encodeURIComponent(msg)}`
 
+// The logo is the client's own artwork (img/logo-mark.webp, img/logo-word.webp), painted inside the traced
+// outlines so it keeps her exact colours and shading while staying crisp and animatable.
 export function LogoDefs({ id }: { id: string }) {
-  return <defs>{(Object.keys(LOGO_GRAD) as (keyof typeof LOGO_GRAD)[]).map((k) => <linearGradient key={k} id={`${id}${k}`} x1="0" y1="0" x2={k === 'h' ? 1 : 0} y2="1">{LOGO_GRAD[k].map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}</linearGradient>)}</defs>
+  return <defs><pattern id={id + 'm'} patternUnits="userSpaceOnUse" x="8" y="8" width="690" height="614"><image href="img/logo-mark.webp" width="690" height="614" /></pattern></defs>
 }
 export function Mark({ className = 'bm' }: { className?: string }) {
   const id = 'lg' + useId().replace(/[^a-zA-Z0-9]/g, '')
-  return <svg className={className} viewBox={LOGO_VB} aria-hidden="true"><LogoDefs id={id} />{LOGO_PATHS.map((p, i) => <path key={i} className={p.c} d={p.d} fill={`url(#${id}${p.c})`} fillRule="evenodd" />)}</svg>
+  return <svg className={className} viewBox={LOGO_VB} aria-hidden="true"><LogoDefs id={id} />{LOGO_PATHS.map((p, i) => <path key={i} d={p.d} fill={`url(#${id}m)`} fillRule="evenodd" />)}</svg>
 }
 export function Wordmark({ className = 'bw', letters }: { className?: string; letters?: boolean }) {
   const id = 'wg' + useId().replace(/[^a-zA-Z0-9]/g, '')
-  return <svg className={className} viewBox={WORD_VB} aria-hidden="true"><defs>{(['c', 's'] as const).map((k) => <linearGradient key={k} id={id + k} x1="0" y1="0" x2={k === 's' ? 1 : 0} y2="1">{WORD_GRAD[k].map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}</linearGradient>)}</defs>
-    {WORD_PATHS.map((p, i) => <path key={i} d={p.d} fill={`url(#${id}${p.c})`} fillRule="evenodd" style={letters ? { ['--i' as string]: i } : undefined} />)}</svg>
+  return <svg className={className} viewBox={WORD_VB} aria-hidden="true"><defs><pattern id={id} patternUnits="userSpaceOnUse" x="12" y="0" width="1140" height="182"><image href="img/logo-word.webp" width="1140" height="182" /></pattern></defs>
+    {WORD_PATHS.map((p, i) => <path key={i} d={p.d} fill={`url(#${id})`} fillRule="evenodd" style={letters ? { ['--i' as string]: i } : undefined} />)}</svg>
 }
 export function Brand({ id }: { id?: string }) {
   return <Link to="/" className="brand" id={id} aria-label="Crafted Skills home"><Mark /><Wordmark /></Link>

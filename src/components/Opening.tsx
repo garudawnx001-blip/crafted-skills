@@ -69,7 +69,7 @@ export default function Opening({ onDone }: { onDone: () => void }) {
   }, [onDone])
   return <div ref={root} className={`opening ${fast ? 'fast' : ''}`} aria-hidden="true">
     <div className="lock">
-      <svg ref={logo} className="ol" viewBox={LOGO_VB}><LogoDefs id="olg" />{LOGO_PATHS.map((p, i) => <path key={i} className={`lp ${p.c}`} style={{ ['--n' as string]: i }} pathLength={1} d={p.d} fill={`url(#olg${p.c})`} fillRule="evenodd" />)}</svg>
+      <svg ref={logo} className="ol" viewBox={LOGO_VB}><LogoDefs id="olg" />{LOGO_PATHS.map((p, i) => <path key={i} className={`lp ${p.c}`} style={{ ['--n' as string]: i }} pathLength={1} d={p.d} fill="url(#olgm)" fillRule="evenodd" />)}</svg>
       <div ref={word} className="ow"><Wordmark className="owm" letters /></div>
       <div ref={tag} className="ot"><svg viewBox={TAG_VB} aria-hidden="true">{TAG_PATHS.map((d, i) => <path key={i} d={d} fill="#45048a" fillRule="evenodd" />)}</svg></div>
     </div>

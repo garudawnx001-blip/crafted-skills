@@ -10,6 +10,7 @@ import { Forgot, Login, Signup } from './pages/Auth'
 const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => import('./pages/Dashboard')
 const Checkout = lazy(loadCheckout), Dashboard = lazy(loadDashboard)
 import { captureRef } from './lib/store'
+import { FOUNDERS } from './data/site'
 
 // Launch phase (Dec 2026): no log in / sign up, no prices, no checkout, no affiliate pages.
 // Set to true to bring accounts, checkout, dashboards and the affiliate program back.
@@ -26,6 +27,11 @@ function Frame() {
   const [opening, setOpening] = useState(OPEN_FIRST)
   const done = useCallback(() => setOpening(false), [])
   useReveal()
+  // founder photos download quietly right after the page is up, so they are ready before anyone reaches them
+  useEffect(() => {
+    const t = window.setTimeout(() => FOUNDERS.forEach((f) => { const i = new Image(); i.decoding = 'async'; i.src = f.photo }), 1200)
+    return () => clearTimeout(t)
+  }, [])
   useEffect(() => {
     if (!ACCOUNTS) return
     const go = () => { loadDashboard(); loadCheckout() }

@@ -1168,3 +1168,5 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 /* closing call-to-action: the logo in its own colours on a white badge */
 .cta-mark{width:86px;height:76px;padding:12px;background:#fff;border-radius:22px;box-shadow:0 10px 30px rgba(20,0,60,.25);box-sizing:border-box}
 .ob-logo{opacity:.9}.ob-logo .obw{width:150px;height:24px;display:block}
+/* founder page: the frame reveal starts only once the photo is ready (no empty box, no pop-in) */
+.fframe:not(.ready),.fframe:not(.ready) img,.fframe:not(.ready)~.fbadge{animation-play-state:paused}
