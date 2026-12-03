@@ -46,8 +46,8 @@ export function ScrollWords({ text, className, lang }: { text: string; className
   const ref = useScroll<HTMLDivElement>((el, p) => {
     const n = words.length, spans = el.children
     for (let i = 0; i < spans.length; i++) {
-      const v = Math.min(1, Math.max(0.16, (p * 2.4 - 0.5) * n - i))
-      ;(spans[i] as HTMLElement).style.opacity = v.toFixed(2)
+      const v = Math.min(1, Math.max(0.16, (p * 2.4 - 0.5) * n - i)).toFixed(2), sp = spans[i] as HTMLElement
+      if (sp.dataset.o !== v) { sp.dataset.o = v; sp.style.opacity = v } // write only when it changes
     }
   })
   return <div ref={ref} className={`swords ${className || ''}`} lang={lang}>
@@ -403,9 +403,11 @@ export function Orbit({ head, children }: { head: ReactNode; children: ReactNode
     const autoStep = () => { if (fan < .9 || !vis || dragging || anim || document.hidden || performance.now() - lastUser < 1600) return; tween(snapStop(ang) - th, 1000, glide) }
     const auto = () => { autoT = window.setTimeout(auto, 1900); if (started) autoStep() }
     autoT = window.setTimeout(auto, 1900)
-    const onScr = () => { const b = st.getBoundingClientRect(); if (b.top < innerHeight * 1.05 && b.bottom > -innerHeight * .2) { vis = true
-        kick() } }
-    addEventListener('scroll', onScr, { passive: true }); onScr()
+    // 'near' comes from the browser (no layout read inside the scroll handler); the deck only works while near the screen
+    let near = false
+    const onScr = () => { if (near) { vis = true; kick() } }
+    addEventListener('scroll', onScr, { passive: true })
+    const nio = new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near) onScr() }, { rootMargin: '20% 0px 5% 0px' }); nio.observe(st)
     const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting }, { threshold: .15 }); io.observe(st)
     // swipe/drag: the ring follows the finger 1:1, then glides on with the flick and settles on a card
     const pxPerDeg = () => Math.max(2.2, (r * Math.PI * 2) / 360 * .9)
@@ -442,7 +444,7 @@ export function Orbit({ head, children }: { head: ReactNode; children: ReactNode
     const ric = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback
     const wt = window.setTimeout(() => { if (ric) ric(warm); else warm() }, 1200)
     apply(); sync(); fan = fanP(); layFan(); onScr()
-    return () => { clearTimeout(wt); cancelAnimationFrame(raf); clearTimeout(autoT); io.disconnect(); removeEventListener('scroll', onScr); st.removeEventListener('pointerdown', pd); removeEventListener('pointermove', pm); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); st.removeEventListener('click', click, true); st.removeEventListener('pointerenter', he); st.removeEventListener('pointerleave', hl); st.removeEventListener('pointermove', hm); ro.disconnect(); removeEventListener('resize', measure) }
+    return () => { clearTimeout(wt); cancelAnimationFrame(raf); clearTimeout(autoT); io.disconnect(); nio.disconnect(); removeEventListener('scroll', onScr); st.removeEventListener('pointerdown', pd); removeEventListener('pointermove', pm); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); st.removeEventListener('click', click, true); st.removeEventListener('pointerenter', he); st.removeEventListener('pointerleave', hl); st.removeEventListener('pointermove', hm); ro.disconnect(); removeEventListener('resize', measure) }
   }, [n, r, th])
   // the cards render once; the front-card highlight is switched directly, so turning never re-renders them
   const items = useMemo(() => children.map((c, j) => <div className="orbit-item" key={j} data-j={j} style={{ transform: `rotateY(${j * th}deg) translate3d(0,0,${r}px)` }}>
