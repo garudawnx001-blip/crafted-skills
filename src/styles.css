@@ -1243,3 +1243,6 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .faddr{font-size:13px;line-height:1.5;color:var(--muted);max-width:260px}
 .csigs i{white-space:normal;display:flex;align-items:flex-end;justify-content:center;min-height:34px;font-size:clamp(11px,3.2vw,15px);overflow:visible}
 .csigs{align-items:end}
+.mnav .acts>:first-child:nth-last-child(3){grid-column:1/-1}
+.nav a{white-space:nowrap}
+@media (min-width:761px) and (max-width:900px){.hdr .nav{gap:0}.hdr .nav a{padding:8px 8px;font-size:14px}.hdr .acts .btn-sm{padding-left:13px;padding-right:13px;font-size:13px}.hdr .acts{gap:6px}}

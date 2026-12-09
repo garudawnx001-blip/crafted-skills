@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { BUNDLES, SITE, type Bundle } from '../data/site'
+import { ACCOUNTS, useStore } from '../lib/store'
 import { LOGO_PATHS, LOGO_VB, WORD_PATHS, WORD_VB } from '../data/logo'
 
 const P = (d: string) => <path d={d} />
@@ -90,7 +91,7 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false)
   const [hide, setHide] = useState(false)
   const [open, setOpen] = useState(false)
-  const loc = useLocation()
+  const loc = useLocation(); const { user } = useStore()
   useEffect(() => { setOpen(false) }, [loc.pathname])
   useEffect(() => {
     // Hidden while scrolling down; it returns only after a deliberate upward scroll (~70px),
@@ -111,14 +112,18 @@ export function Header() {
         <Brand id="hdr-brand" />
         <nav className="nav" aria-label="Main">{NAV.map(([to, l]) => <NavLink key={to} to={to} className={({ isActive }) => isActive ? 'on' : ''}>{l}</NavLink>)}</nav>
         <div className="acts">
-          <Link to="/courses" className="btn btn-p btn-sm hide-m">Explore courses</Link>
+          {ACCOUNTS ? user ? <Link to="/dashboard" className="btn btn-p btn-sm hide-m">My dashboard</Link>
+            : <><Link to="/login" className="btn btn-g btn-sm hide-m">Log in</Link><Link to="/affiliate" className="btn btn-p btn-sm hide-m">Become an Affiliate</Link></>
+            : <Link to="/courses" className="btn btn-p btn-sm hide-m">Explore courses</Link>}
           <button className={`burger ${open ? 'x' : ''}`} onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><i /></button>
         </div>
       </div>
     </header>
     <div className={`mnav ${open ? 'open' : ''}`} aria-hidden={!open}>
       {[['/', 'Home'], ...NAV].map(([to, l], i) => <Link key={to} className="m" to={to} style={{ transitionDelay: open ? `${60 + i * 45}ms` : '0ms' }} tabIndex={open ? 0 : -1}>{l}</Link>)}
-      <div className="acts"><a className="btn btn-p" href={waLink()} target="_blank" rel="noopener" tabIndex={open ? 0 : -1}>Chat on WhatsApp</a></div>
+      <div className="acts">{ACCOUNTS && (user ? <Link className="btn btn-p" to="/dashboard" tabIndex={open ? 0 : -1}>My dashboard</Link>
+        : <><Link className="btn btn-p" to="/affiliate" tabIndex={open ? 0 : -1}>Become an Affiliate</Link><Link className="btn btn-g" to="/login" tabIndex={open ? 0 : -1}>Log in</Link></>)}
+        <a className={`btn ${ACCOUNTS ? 'btn-g' : 'btn-p'}`} href={waLink()} target="_blank" rel="noopener" tabIndex={open ? 0 : -1}>Chat on WhatsApp</a></div>
     </div>
   </>
 }
@@ -133,7 +138,7 @@ export function Footer() {
           <div className="soc"><a href={SITE.instagram} target="_blank" rel="noopener" aria-label="Instagram"><IgIcon /></a><a href={SITE.facebook} target="_blank" rel="noopener" aria-label="Facebook"><FbIcon /></a><a href={waLink()} target="_blank" rel="noopener" aria-label="WhatsApp" style={{ color: '#25d366' }}><svg viewBox="0 0 32 32" fill="currentColor" width="19" height="19"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3z" /></svg></a></div>
         </div>
         <div><h4>Courses</h4><ul><li><Link to="/courses">Course bundles</Link></li>{BUNDLES.slice(0, 3).map((b) => <li key={b.slug}><Link to={`/courses/${b.slug}`}>{b.name}</Link></li>)}</ul></div>
-        <div><h4>Company</h4><ul><li><Link to="/about">About us</Link></li><li><Link to="/contact">Contact us</Link></li><li><Link to="/terms">Terms and Conditions</Link></li></ul></div>
+        <div><h4>Company</h4><ul><li><Link to="/about">About us</Link></li><li><Link to="/contact">Contact us</Link></li><li><Link to="/terms">Terms and Conditions</Link></li>{ACCOUNTS && <><li><Link to="/affiliate">Become an Affiliate</Link></li><li><Link to="/login">Log in</Link></li></>}</ul></div>
         <div><h4>Contact</h4><ul><li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li><li><a href={`tel:+${SITE.phoneRaw}`}>{SITE.phone}</a></li><li className="faddr">{SITE.address}</li><li><a href={waLink()} target="_blank" rel="noopener">WhatsApp us</a></li><li><a href={SITE.instagram} target="_blank" rel="noopener">Instagram</a></li><li><a href={SITE.facebook} target="_blank" rel="noopener">Facebook</a></li></ul></div>
       </div>
       <div className="bot"><span>© {new Date().getFullYear()} Crafted Skills. All rights reserved.</span><span>Crafted Skills, also written CraftedSkills · Karnataka, India</span></div>
