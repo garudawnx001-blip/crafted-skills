@@ -57,7 +57,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <a onClick={() => { logOut(); nav('/') }} role="button" tabIndex={0}>Log out</a>
       </nav>
       <main className="main">
-        <div className="preview-note">Preview mode · accounts, orders and links are saved on this device until the Crafted Skills database is connected. Payments are in test mode.</div>
+        {!REMOTE && <div className="preview-note">Preview mode · accounts, orders and links are saved on this device until the Crafted Skills database is connected. Payments are in test mode.</div>}
         {children}
       </main>
     </div>
