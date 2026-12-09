@@ -4,7 +4,7 @@ import { BUNDLES, SITE, inr, type Bundle } from '../data/site'
 import { Brand, Icon, Mark, PasswordInput, Seo, Toast, waLink } from '../components/ui'
 import { Count } from '../components/motion'
 import {
-  addRole, affiliateStats, changePassword, deleteCourse, getProduct, leaderboard, logOut, requestRefund, resolveRefund,
+  COMMISSION, affiliateStats, changePassword, decideApplication, deleteCourse, getProduct, leaderboard, logOut, markPaid, mask, monthly, requestRefund, resolveRefund,
   saveCourse, setCourseStatus, startCourse, completeCourse, saveNote, updateProfile, useStore, type SellerCourse, type User,
 } from '../lib/store'
 
@@ -12,7 +12,6 @@ const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'n
 const fmtTime = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const roleName = (r: string) => ({ admin: 'Founder', affiliate: 'Affiliate', learner: 'Learner' } as Record<string, string>)[r] || r
 const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, '')
-const refLink = (code: string, slug?: string) => `${siteUrl()}#/${slug ? 'courses/' + slug : ''}?ref=${code}`
 
 type Item = { to: string; label: string; icon: string; end?: boolean }
 function navFor(u: User): { title: string; items: Item[] }[] {
@@ -22,9 +21,10 @@ function navFor(u: User): { title: string; items: Item[] }[] {
     { to: '/courses', label: 'Browse bundles', icon: 'cap' }] }]
   if (u.roles.includes('affiliate')) g.push({ title: 'Affiliate', items: [
     { to: '/partner', label: 'Earnings', icon: 'rupee', end: true }, { to: '/partner/links', label: 'My links', icon: 'link' },
-    { to: '/partner/referrals', label: 'Referrals', icon: 'users' }, { to: '/partner/leaderboard', label: 'Leaderboard', icon: 'trophy' }, { to: '/partner/payouts', label: 'Payouts', icon: 'wallet' }] })
+    { to: '/partner/sales', label: 'My sales', icon: 'users' }, { to: '/partner/leaderboard', label: 'Leaderboard', icon: 'trophy' }, { to: '/partner/payouts', label: 'Payouts', icon: 'wallet' }] })
   if (u.roles.includes('admin')) g.push({ title: 'Manage', items: [
-    { to: '/manage', label: 'Business', icon: 'grid', end: true }, { to: '/manage/orders', label: 'Orders & refunds', icon: 'receipt' },
+    { to: '/manage', label: 'Business', icon: 'grid', end: true }, { to: '/manage/affiliates', label: 'Affiliates', icon: 'shield' }, { to: '/manage/payouts', label: 'Payouts', icon: 'wallet' },
+    { to: '/manage/leaderboard', label: 'Leaderboard', icon: 'trophy' }, { to: '/manage/orders', label: 'Orders & refunds', icon: 'receipt' },
     { to: '/manage/people', label: 'Students & affiliates', icon: 'users' }, { to: '/manage/courses', label: 'Courses', icon: 'play' }, { to: '/manage/courses/new', label: 'Add a course', icon: 'idea' }, { to: '/manage/messages', label: 'Messages', icon: 'mail' }] })
   g.push({ title: 'Account', items: [{ to: '/dashboard/profile', label: 'Profile & security', icon: 'cog' }] })
   return g
@@ -41,7 +41,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
       <Brand />
       <div style={{ overflowY: 'auto', flex: 1 }}>
         {groups.map((g) => <div key={g.title}><div className="sl">{g.title}</div>{g.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => isActive ? 'on' : ''}><Icon n={i.icon} />{i.label}</NavLink>)}</div>)}
-        {!user.roles.includes('affiliate') && <><div className="sl">Earn</div><button className="it" onClick={() => { addRole('affiliate'); nav('/partner?welcome=1') }}><Icon n="rupee" />Become an affiliate</button></>}
+        {!user.roles.includes('affiliate') && <><div className="sl">Earn</div><NavLink to="/become-affiliate"><Icon n="rupee" />{user.aff?.status === 'pending' ? 'Affiliate application' : 'Become an affiliate'}</NavLink></>}
       </div>
       <div className="me"><span className="avatar">{user.name[0].toUpperCase()}</span><div style={{ minWidth: 0 }}><b>{user.name}</b><small>{user.roles.filter((r) => r !== 'learner').map(roleName).join(' · ') || 'Learner'}</small></div>
         <button aria-label="Log out" style={{ marginLeft: 'auto', color: 'var(--muted)' }} onClick={() => { logOut(); nav('/') }}><Icon n="logout" /></button></div>
@@ -107,7 +107,7 @@ function Overview({ u }: { u: User }) {
       <AffBtn /></div>}
   </>
 }
-function AffBtn() { const nav = useNavigate(); return <button className="btn btn-p" onClick={() => { addRole('affiliate'); nav('/partner?welcome=1') }}>Switch on affiliate mode</button> }
+function AffBtn() { return <Link className="btn btn-p" to="/become-affiliate">Become an affiliate</Link> }
 
 function BundleRow({ u, b }: { u: User; b: Bundle }) {
   const p = progressOf(u, b)
@@ -216,88 +216,88 @@ function Profile({ u }: { u: User }) {
         <button className="btn btn-g">Update password</button>
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 6 }}><h2 style={{ marginBottom: 6 }}>Roles</h2><p className="muted" style={{ marginBottom: 12 }}>One account for learning, earning and teaching.</p>
           <div className="chips">{u.roles.map((r) => <span className="chip live" key={r}>{roleName(r)}</span>)}</div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>{!u.roles.includes('affiliate') && <button type="button" className="btn btn-g btn-sm" onClick={() => { addRole('affiliate'); setToast('Affiliate mode on') }}>Add affiliate</button>}</div></div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>{!u.roles.includes('affiliate') && <Link className="btn btn-g btn-sm" to="/become-affiliate">Become an affiliate</Link>}</div></div>
       </form>
     </div>
     {toast && <Toast msg={toast} onDone={() => setToast('')} />}</>
 }
 
 /* ---------------- affiliate ---------------- */
-function Bars({ data }: { data: { a: number; b: number; l: string }[] }) {
-  const max = Math.max(1, ...data.map((d) => d.a))
-  return <svg viewBox={`0 0 ${data.length * 20} 110`} preserveAspectRatio="none" role="img" aria-label="Clicks and sales for the last 14 days">
-    {data.map((d, i) => <g key={i}><rect x={i * 20 + 3} y={100 - (d.a / max) * 92} width="8" height={Math.max(1.5, (d.a / max) * 92)} rx="2" fill="#320182" /><rect x={i * 20 + 12} y={100 - (d.b / max) * 92} width="5" height={Math.max(1.5, (d.b / max) * 92)} rx="2" fill="#b363f3" /></g>)}
-    <line x1="0" x2={data.length * 20} y1="100.5" y2="100.5" stroke="rgba(214,186,255,.2)" />
-  </svg>
+// Name links: craftedskills.in/r/<name> (and /r/<name>/<bundle>). Outside the live domain, the in-app form is used.
+const affLink = (code: string, slug?: string) => {
+  const tail = `r/${code}${slug ? '/' + slug : ''}`
+  return /(^|\.)craftedskills\.in$|vercel\.app$/.test(location.hostname) ? `${location.origin}/${tail}` : `${siteUrl()}#/${tail}`
+}
+function useCopy() {
+  const [toast, setToast] = useState('')
+  const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => setToast('Link copied'), () => setToast('Copy failed — select and copy manually'))
+  return { copy, toastEl: toast ? <Toast msg={toast} onDone={() => setToast('')} /> : null }
+}
+export function MonthChart({ data }: { data: { l: string; v: number }[] }) {
+  const max = Math.max(1, ...data.map((d) => d.v))
+  return <div className="mchart" style={{ ['--n' as string]: data.length }} role="img" aria-label={'Commission by month: ' + data.map((d) => `${d.l} ${inr(d.v)}`).join(', ')}>
+    {data.map((d, i) => <div key={i}>{d.v > 0 && <em>{inr(d.v)}</em>}<i style={{ height: `${Math.max(3, (d.v / max) * 78)}%`, animationDelay: i * 60 + 'ms' }} /><span>{d.l}</span></div>)}
+  </div>
+}
+export function LeaderList({ me, limit }: { me?: string; limit?: number }) {
+  const rows = leaderboard(); const top = Math.max(1, rows[0]?.earned || 0)
+  const shown = limit ? rows.slice(0, limit) : rows
+  if (!rows.length) return <Empty icon="trophy" title="The board is waiting" text="Approved affiliates appear here with their earnings." />
+  const mine = me ? rows.findIndex((r) => r.code === me) : -1
+  const row = (r: (typeof rows)[number], i: number) => <div key={r.id} className={`lb-row ${r.code === me ? 'me' : ''}`}>
+    <span className="rk">{['🥇', '🥈', '🥉'][i] || i + 1}</span>{r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <span className="av" />}
+    <div style={{ minWidth: 0 }}><b>{r.name}{r.code === me && ' (you)'}</b><div className="bar"><i style={{ width: `${(r.earned / top) * 100}%`, animationDelay: i * 50 + 'ms' }} /></div></div>
+    <span className="amt">{inr(r.earned)}</span></div>
+  return <div className="lb">{shown.map(row)}{mine >= shown.length && <>{<div className="dim" style={{ textAlign: 'center' }}>…</div>}{row(rows[mine], mine)}</>}</div>
 }
 function Partner({ u }: { u: User }) {
-  const s = affiliateStats(u.refCode); const [q] = useSearchParams(); const [toast, setToast] = useState('')
-  const rate = SITE.commissionPercent
-  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return d.getTime() })
-  const data = days.map((t) => ({ l: '', a: s.clicks.filter((c) => c.at >= t && c.at < t + 864e5).length, b: s.sales.filter((c) => c.createdAt >= t && c.createdAt < t + 864e5).length }))
-  const conv = s.clicks.length ? ((s.sales.length / s.clicks.length) * 100).toFixed(1) + '%' : '—'
-  const copy = (t: string) => { navigator.clipboard?.writeText(t).then(() => setToast('Link copied'), () => setToast('Copy failed — select and copy manually')) }
+  const s = affiliateStats(u.refCode); const { copy, toastEl } = useCopy(); const rank = leaderboard().findIndex((r) => r.code === u.refCode) + 1
   return <>
-    <Top title={q.get('welcome') ? 'Welcome to the affiliate program 🎉' : 'Affiliate earnings'} sub={<>Your code <b style={{ color: 'var(--indigo)' }}>{u.refCode}</b></>} right={<Link to="/partner/links" className="btn btn-p btn-sm">Get my links</Link>} />
+    <Top title={`Hi ${(u.aff?.fullName || u.name).split(' ')[0]}`} sub={<>Your link <b style={{ color: 'var(--indigo)' }}>{affLink(u.refCode).replace(/^https?:\/\//, '')}</b></>} right={<Link to="/partner/links" className="btn btn-p btn-sm">My links</Link>} />
     <div className="kpis" style={{ marginBottom: 18 }}>
-      <Kpi l="Link clicks" v={s.clicks.length} e="all time" /><Kpi l="Sign-ups" v={s.signups.length} e="joined with your link" />
-      <Kpi l="Sales" v={s.sales.length} e={`conversion ${conv}`} /><Kpi l="Commission" v={rate != null ? inr(Math.round((s.value * rate) / 100)) : inr(0)} e={rate != null ? `${rate}% of ${inr(s.value)} sales` : `on ${inr(s.value)} sales · rate set by Crafted Skills`} />
+      <Kpi l="Commission earned" v={inr(s.earned)} e={`${Math.round(COMMISSION * 100)}% of every sale`} /><Kpi l="Paid to you" v={inr(s.paid)} /><Kpi l="To be paid" v={inr(s.due)} />
+      <Kpi l="Sales" v={s.sales.length} e={`${s.clicks.length} link visits${rank ? ` · rank #${rank}` : ''}`} />
     </div>
     <div className="g2" style={{ gap: 18 }}>
-      <div className="chart"><div className="lg"><span><i style={{ background: 'var(--indigo)' }} />Clicks</span><span><i style={{ background: 'var(--vio2)' }} />Sales</span><span style={{ marginLeft: 'auto' }}>Last 14 days</span></div><Bars data={data} /></div>
-      <div className="panel"><h2>Your main link</h2><div className="copyrow"><input className="input" readOnly value={refLink(u.refCode)} onFocus={(e) => e.target.select()} aria-label="Your referral link" /><button className="btn btn-p btn-sm" onClick={() => copy(refLink(u.refCode))}><Icon n="copy" s={16} />Copy</button></div>
-        <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><a className="btn btn-g btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent('Learn digital skills in Kannada with Crafted Skills 💜 ' + refLink(u.refCode))}`}>Share on WhatsApp</a><Link to="/partner/links" className="btn btn-g btn-sm">Links for each bundle</Link></div>
-        <p className="dim" style={{ fontSize: 13, marginTop: 12 }}>Anyone who opens your link is linked to you for 30 days.</p></div>
+      <div className="panel"><h2>Your earnings</h2><MonthChart data={monthly(u.refCode)} /></div>
+      <div className="panel"><h2>Your link</h2><div className="copyrow"><input className="input" readOnly value={affLink(u.refCode)} onFocus={(e) => e.target.select()} aria-label="Your affiliate link" /><button className="btn btn-p btn-sm" onClick={() => copy(affLink(u.refCode))}><Icon n="copy" s={16} />Copy</button></div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><a className="btn btn-g btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent('Learn digital skills in Kannada with Crafted Skills 💜 ' + affLink(u.refCode))}`}>Share on WhatsApp</a><Link to="/partner/leaderboard" className="btn btn-g btn-sm">Leaderboard</Link></div>
+        <p className="dim" style={{ fontSize: 13, marginTop: 12 }}>Courses can be bought only through an affiliate link. When someone opens your link, their purchase in the next 30 days counts for you.</p></div>
     </div>
-    {toast && <Toast msg={toast} onDone={() => setToast('')} />}
+    {toastEl}
   </>
 }
 function Links({ u }: { u: User }) {
-  const [toast, setToast] = useState('')
-  const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => setToast('Link copied'), () => setToast('Copy failed'))
-  return <><Top title="My links" sub="One link per bundle. Share where your audience is." />
-    <div style={{ display: 'grid', gap: 12 }}>{BUNDLES.map((b) => { const l = refLink(u.refCode, b.slug); return <div key={b.slug} className="lrow"><img src={b.image} alt="" loading="lazy" />
-      <div><h3>{b.name}</h3><p className="muted" style={{ fontSize: 14 }}>{inr(b.price)} · {b.courses.length} courses</p><div className="copyrow" style={{ marginTop: 10 }}><input className="input" readOnly value={l} onFocus={(e) => e.target.select()} aria-label={`Referral link for ${b.name}`} /></div></div>
-      <div style={{ display: 'grid', gap: 8 }}><button className="btn btn-p btn-sm" onClick={() => copy(l)}><Icon n="copy" s={16} />Copy</button><a className="btn btn-g btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`${b.name} – learn in Kannada with Crafted Skills 💜 ${l}`)}`}>WhatsApp</a></div></div> })}</div>
-    {toast && <Toast msg={toast} onDone={() => setToast('')} />}</>
+  const { copy, toastEl } = useCopy()
+  return <><Top title="My links" sub="Your main link, plus one for each bundle." />
+    <div style={{ display: 'grid', gap: 12 }}>{[undefined, ...BUNDLES].map((b) => { const l = affLink(u.refCode, b?.slug); const name = b ? b.name : 'All courses'; return <div key={name} className="lrow">{b ? <img src={b.image} alt="" loading="lazy" /> : <span className="av" style={{ width: '100%', height: '100%', borderRadius: 14, display: 'grid', placeItems: 'center' }}><Mark /></span>}
+      <div><h3>{name}</h3><p className="muted" style={{ fontSize: 14 }}>{b ? `${b.courses.length} courses` : 'Opens the Courses page'}</p><div className="copyrow" style={{ marginTop: 10 }}><input className="input" readOnly value={l} onFocus={(e) => e.target.select()} aria-label={`Affiliate link for ${name}`} /></div></div>
+      <div style={{ display: 'grid', gap: 8 }}><button className="btn btn-p btn-sm" onClick={() => copy(l)}><Icon n="copy" s={16} />Copy</button><a className="btn btn-g btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`${name} – learn in Kannada with Crafted Skills 💜 ${l}`)}`}>WhatsApp</a></div></div> })}</div>
+    {toastEl}</>
 }
-function Referrals({ u }: { u: User }) {
+function Sales({ u }: { u: User }) {
   const { db } = useStore(); const s = affiliateStats(u.refCode)
-  return <><Top title="Referrals" sub="People who joined and bought through your link." />
-    <div className="panel tscroll">{s.signups.length || s.sales.length ? <table className="table"><thead><tr><th>Name</th><th>Joined</th><th>Purchases</th><th>Value</th></tr></thead><tbody>
-      {s.signups.map((x) => { const o = s.sales.filter((y) => y.userId === x.id); return <tr key={x.id}><td><b>{x.name.split(' ')[0]} {x.name.split(' ')[1]?.[0] || ''}.</b></td><td>{fmtDate(x.createdAt)}</td><td>{o.map((y) => getProduct(y.bundle)?.name).join(', ') || '—'}</td><td><b>{inr(o.reduce((a, y) => a + y.amount, 0))}</b></td></tr> })}
-      {s.sales.filter((o) => !s.signups.some((x) => x.id === o.userId)).map((o) => <tr key={o.id}><td><b>{db.users.find((x) => x.id === o.userId)?.name.split(' ')[0] || 'Customer'}</b></td><td>{fmtDate(o.createdAt)}</td><td>{getProduct(o.bundle)?.name}</td><td><b>{inr(o.amount)}</b></td></tr>)}
-    </tbody></table> : <Empty icon="users" title="No referrals yet" text="Share your link on WhatsApp, Instagram or Facebook. Every sign-up and sale shows up here."><Link to="/partner/links" className="btn btn-p">Get my links</Link></Empty>}</div></>
+  return <><Top title="My sales" sub="Every course bought through your link." />
+    <div className="panel tscroll">{s.sales.length ? <table className="table"><thead><tr><th>Date</th><th>Buyer</th><th>Bundle</th><th>Your commission</th><th>Status</th></tr></thead><tbody>
+      {[...s.sales].reverse().map((o) => { const b = db.users.find((x) => x.id === o.userId)?.name.split(' ') || ['Customer']; return <tr key={o.id}><td>{fmtDate(o.createdAt)}</td><td><b>{b[0]} {b[1]?.[0] ? b[1][0] + '.' : ''}</b></td><td>{getProduct(o.bundle)?.name}</td><td><b>{inr(o.commission || 0)}</b></td><td><span className={`badge ${o.payoutId ? 'ok' : 'warn'}`}>{o.payoutId ? 'Paid' : 'To be paid'}</span></td></tr> })}
+    </tbody></table> : <Empty icon="users" title="No sales yet" text="Share your link on WhatsApp, Instagram or Facebook. Every sale shows up here."><Link to="/partner/links" className="btn btn-p">Get my links</Link></Empty>}</div></>
 }
 function Board({ u }: { u: User }) {
-  const rows = leaderboard()
-  return <><Top title="Leaderboard" sub="Top affiliates by sales value." />
-    <div className="panel tscroll">{rows.length ? <table className="table"><thead><tr><th>#</th><th>Affiliate</th><th>Sales</th><th>Value</th></tr></thead><tbody>
-      {rows.map((r, i) => <tr key={r.code} style={r.code === u.refCode ? { background: 'rgba(179,99,243,.1)' } : undefined}><td><b>{['🥇', '🥈', '🥉'][i] || i + 1}</b></td><td><b>{r.name.split(' ')[0]}</b>{r.code === u.refCode && ' (you)'}</td><td>{r.sales}</td><td><b>{inr(r.value)}</b></td></tr>)}
-    </tbody></table> : <Empty icon="trophy" title="The board is waiting" text="Make your first sale to appear here." />}</div></>
+  return <><Top title="Leaderboard" sub="All-time commission earned. Only affiliates and the Crafted Skills team can see this." />
+    <div className="g2" style={{ alignItems: 'start' }}><div className="panel"><h2>Top affiliates</h2><LeaderList me={u.refCode} /></div>
+      <div className="panel"><h2>All affiliates, by month</h2><MonthChart data={monthly()} /></div></div></>
 }
 function Payouts({ u }: { u: User }) {
-  const [f, setF] = useState({ upi: u.payout?.upi || '', holder: u.payout?.holder || '', bank: u.payout?.bank || '', ifsc: u.payout?.ifsc || '', account: u.payout?.account || '' })
-  const [toast, setToast] = useState(''); const [err, setErr] = useState('')
-  const save = (e: FormEvent) => { e.preventDefault(); setErr('')
-    if (!f.upi && !f.account) return setErr('Add a UPI ID or bank account.')
-    if (f.upi && !/^[\w.-]{2,}@[a-z]{2,}$/i.test(f.upi)) return setErr('That UPI ID doesn’t look right (e.g. name@okaxis).')
-    if (f.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(f.ifsc)) return setErr('IFSC should look like SBIN0001234.')
-    updateProfile({ payout: { ...f, ifsc: f.ifsc.toUpperCase() } }); setToast('Payout details saved') }
-  const s = affiliateStats(u.refCode)
-  return <><Top title="Payouts" sub="Where Crafted Skills sends your commission." />
+  const s = affiliateStats(u.refCode); const bk = u.aff!.bank
+  return <><Top title="Payouts" sub="Crafted Skills transfers your commission to the account below." />
     <div className="g2">
-      <form className="panel form" onSubmit={save}><h2>Payout details</h2>{err && <div className="alert bad">{err}</div>}
-        <div className="field"><label htmlFor="up">UPI ID</label><input id="up" className="input" value={f.upi} onChange={(e) => setF({ ...f, upi: e.target.value })} placeholder="name@okaxis" /></div>
-        <div className="or">or bank account</div>
-        <div className="field"><label htmlFor="bh">Account holder name</label><input id="bh" className="input" value={f.holder} onChange={(e) => setF({ ...f, holder: e.target.value })} /></div>
-        <div className="g2" style={{ gap: 12 }}><div className="field"><label htmlFor="bb">Bank</label><input id="bb" className="input" value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })} /></div><div className="field"><label htmlFor="bi">IFSC</label><input id="bi" className="input" value={f.ifsc} onChange={(e) => setF({ ...f, ifsc: e.target.value })} /></div></div>
-        <div className="field"><label htmlFor="ba">Account number</label><input id="ba" className="input" inputMode="numeric" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value.replace(/\D/g, '') })} /></div>
-        <button className="btn btn-p">Save payout details</button></form>
-      <div className="panel"><h2>Payout history</h2><div className="kpis" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: 16 }}><Kpi l="Sales value" v={inr(s.value)} /><Kpi l="Paid out" v={inr(0)} /></div>
-        <Empty icon="wallet" title="No payouts yet" text="Crafted Skills confirms each sale and pays commission to the details on the left." /></div>
-    </div>
-    {toast && <Toast msg={toast} onDone={() => setToast('')} />}</>
+      <div className="panel"><h2>Payout account</h2>
+        <dl className="jsum" style={{ display: 'block' }}><dl style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}><dt>Name</dt><dd>{bk.holder}</dd><dt>Account</dt><dd className="reveal">{mask(bk.account)}</dd><dt>IFSC</dt><dd>{bk.ifsc}</dd><dt>UPI</dt><dd>{bk.upi}</dd></dl></dl>
+        <p className="dim" style={{ fontSize: 13, marginTop: 14 }}>To change these details, <a className="link" href={waLink('Hi Crafted Skills, I want to change my affiliate payout account.')} target="_blank" rel="noopener">message us on WhatsApp</a>. Changes are verified again for your safety.</p></div>
+      <div className="panel"><h2>Payout history</h2><div className="kpis" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: 16 }}><Kpi l="Paid to you" v={inr(s.paid)} /><Kpi l="To be paid" v={inr(s.due)} /></div>
+        {s.payouts.length ? <table className="table"><thead><tr><th>Date</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{[...s.payouts].reverse().map((p) => <tr key={p.id}><td>{fmtDate(p.at)}</td><td><b>{inr(p.amount)}</b><div className="dim" style={{ fontSize: 12 }}>{p.orderIds.length} sale{p.orderIds.length > 1 ? 's' : ''} · {p.to}</div></td><td>{p.utr || '—'}</td></tr>)}</tbody></table>
+          : <Empty icon="wallet" title="No payouts yet" text="When Crafted Skills transfers your commission, it shows here with the bank reference." />}</div>
+    </div></>
 }
 
 /* ---------------- courses (founders add them from admin) ---------------- */
@@ -350,9 +350,72 @@ function CourseEditor({ id }: { id?: string }) {
     </div></>
 }
 
+/* ---------------- manage: affiliates ---------------- */
+const stA: Record<string, [string, string]> = { pending: ['In review', 'warn'], approved: ['Approved', 'ok'], rejected: ['Not approved', 'warn'] }
+function DocView({ d, label }: { d?: { name: string; type: string; data?: string }; label: string }) {
+  if (!d) return null
+  return d.data ? <a href={d.data} target="_blank" rel="noopener" download={d.type === 'application/pdf' ? d.name : undefined}>{d.type.startsWith('image/') ? <img src={d.data} alt={label} /> : <span className="doc" style={{ padding: 30, textAlign: 'center' }}><Icon n="receipt" s={32} /></span>}<small>{label} · {d.name}</small></a>
+    : <div className="doc"><small>{label} · {d.name}</small></div>
+}
+function Applicants() {
+  const { db } = useStore(); const [tab, setTab] = useState<'pending' | 'approved' | 'rejected'>('pending')
+  const all = db.users.filter((u) => u.aff), list = all.filter((u) => u.aff!.status === tab).sort((a, b) => b.aff!.submittedAt - a.aff!.submittedAt)
+  return <><Top title="Affiliates" sub="Check documents, approve, and see each affiliate's numbers." />
+    <div className="seg" role="tablist" style={{ gridTemplateColumns: 'repeat(3,1fr)', maxWidth: 480, marginBottom: 16 }}>{(['pending', 'approved', 'rejected'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{stA[t][0]} ({all.filter((u) => u.aff!.status === t).length})</button>)}</div>
+    <div className="panel tscroll">{list.length ? <table className="table"><thead><tr><th>Affiliate</th><th>Age · City</th><th>Applied</th>{tab === 'approved' && <><th>Sales</th><th>Earned</th><th>To pay</th></>}<th /></tr></thead><tbody>
+      {list.map((u) => { const a = u.aff!; const s = affiliateStats(u.refCode); return <tr key={u.id}>
+        <td><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><img className="av" src={a.photo} alt="" style={{ width: 38, height: 38 }} /><div><b>{a.fullName}</b><div className="dim" style={{ fontSize: 12 }}>{a.phone}{tab === 'approved' && ` · /r/${u.refCode}`}</div></div></div></td>
+        <td>{a.age} · {a.city}</td><td>{fmtDate(a.submittedAt)}</td>
+        {tab === 'approved' && <><td>{s.sales.length}</td><td><b>{inr(s.earned)}</b></td><td>{inr(s.due)}</td></>}
+        <td style={{ textAlign: 'right' }}><Link className="link" to={`/manage/affiliates/${u.id}`}>{tab === 'pending' ? 'Review' : 'Open'}</Link></td></tr> })}
+    </tbody></table> : <Empty icon="shield" title={tab === 'pending' ? 'No applications waiting' : 'Nobody here yet'} text="New Become-an-Affiliate forms appear under In review." />}</div></>
+}
+function Applicant({ id }: { id: string }) {
+  const { db } = useStore(); const u = db.users.find((x) => x.id === id); const [show, setShow] = useState(false); const [reason, setReason] = useState(''); const [toast, setToast] = useState('')
+  if (!u?.aff) return <Navigate to="/manage/affiliates" replace />
+  const a = u.aff, s = affiliateStats(u.refCode)
+  return <><Top title={a.fullName} sub={<><span className={`badge ${stA[a.status][1]}`}>{stA[a.status][0]}</span> · applied {fmtTime(a.submittedAt)}</>} right={<Link to="/manage/affiliates" className="btn btn-g btn-sm">All affiliates</Link>} />
+    <div className="g2" style={{ alignItems: 'start' }}>
+      <div className="panel jsum"><img src={a.photo} alt="" /><div><b>{a.fullName}</b><small>{a.age} years · {a.city}</small></div><span />
+        <dl><dt>Mobile</dt><dd><a className="link" href={`tel:${a.phone}`}>{a.phone}</a></dd><dt>Email</dt><dd>{u.email}</dd><dt>Account name</dt><dd>{u.name}</dd>
+          <dt>Bank name</dt><dd>{a.bank.holder}{a.bank.holder.trim().toLowerCase() !== a.fullName.trim().toLowerCase() && <span className="badge warn" style={{ marginLeft: 8 }}>differs from ID name</span>}</dd>
+          <dt>Account no.</dt><dd className="reveal">{show ? a.bank.account : mask(a.bank.account)} <button className="link" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></dd>
+          <dt>IFSC</dt><dd>{a.bank.ifsc}</dd><dt>UPI</dt><dd>{a.bank.upi}</dd>
+          {a.status === 'approved' && <><dt>Link</dt><dd>{affLink(u.refCode)}</dd></>}{a.reason && <><dt>Reason</dt><dd>{a.reason}</dd></>}</dl></div>
+      <div className="panel"><h2>{a.idType}</h2><div className="kyc"><DocView d={a.idFront} label="Front" /><DocView d={a.idBack} label="Back" /></div>
+        {a.status === 'pending' && <div className="form" style={{ marginTop: 16 }}>
+          <button className="btn btn-p" onClick={() => { decideApplication(u.id, true); setToast('Approved. Their link is live.') }}><Icon n="check" s={16} />Approve affiliate</button>
+          <div className="field"><label htmlFor="rr">Reason if not approving (the applicant sees this)</label><input id="rr" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. ID photo is blurred, please upload again" /></div>
+          <button className="btn btn-g" disabled={!reason.trim()} onClick={() => { decideApplication(u.id, false, reason); setToast('Marked as not approved') }}>Do not approve</button></div>}
+        {a.status === 'approved' && <><div className="kpis" style={{ gridTemplateColumns: '1fr 1fr', margin: '16px 0' }}><Kpi l="Sales" v={s.sales.length} e={`${s.clicks.length} link visits`} /><Kpi l="Earned" v={inr(s.earned)} e={`${inr(s.due)} to pay`} /></div>
+          <MonthChart data={monthly(u.refCode)} /></>}
+        {a.status === 'rejected' && <p className="dim" style={{ marginTop: 12 }}>The applicant can correct the form and send it again.</p>}
+      </div>
+    </div>{toast && <Toast msg={toast} onDone={() => setToast('')} />}</>
+}
+function PayoutDesk() {
+  const { db } = useStore(); const [utr, setUtr] = useState<Record<string, string>>({}); const [toast, setToast] = useState('')
+  const rows = leaderboard().map((r) => ({ ...r, s: affiliateStats(r.code), u: db.users.find((x) => x.id === r.id)! })).filter((r) => r.s.due > 0)
+  const total = rows.reduce((a, r) => a + r.s.due, 0)
+  return <><Top title="Payouts" sub="Transfer from the bank or UPI app, then record it here with the reference number." />
+    <div className="kpis" style={{ marginBottom: 18 }}><Kpi l="To pay now" v={inr(total)} e={`${rows.length} affiliate${rows.length === 1 ? '' : 's'}`} /><Kpi l="Paid so far" v={inr(db.payouts.reduce((a, p) => a + p.amount, 0))} e={`${db.payouts.length} transfers`} /></div>
+    <div className="panel tscroll" style={{ marginBottom: 18 }}>{rows.length ? <table className="table paytbl"><thead><tr><th>Affiliate</th><th>Pay to</th><th>Amount</th><th>Reference (UTR)</th><th /></tr></thead><tbody>
+      {rows.map((r) => { const b = r.u.aff!.bank; return <tr key={r.id}><td><b>{r.name}</b><div className="dim" style={{ fontSize: 12 }}>{r.s.sales.filter((o) => !o.payoutId).length} unpaid sales</div></td>
+        <td style={{ fontSize: 13 }}>{b.upi}<div className="dim">{b.holder} · {b.account} · {b.ifsc}</div></td><td><b>{inr(r.s.due)}</b></td>
+        <td><input className="input" style={{ minWidth: 150 }} placeholder="UTR / UPI ref" value={utr[r.code] || ''} onChange={(e) => setUtr({ ...utr, [r.code]: e.target.value })} aria-label={`Payment reference for ${r.name}`} /></td>
+        <td><button className="btn btn-p btn-sm" disabled={!utr[r.code]?.trim()} onClick={() => { markPaid(r.code, utr[r.code]); setToast(`Marked ${inr(r.s.due)} as paid`) }}>Mark paid</button></td></tr> })}
+    </tbody></table> : <Empty icon="wallet" title="Nothing to pay" text="Commission from new sales appears here." />}</div>
+    {db.payouts.length > 0 && <div className="panel tscroll"><h2>History</h2><table className="table"><thead><tr><th>Date</th><th>Affiliate</th><th>Amount</th><th>Paid to</th><th>Reference</th></tr></thead><tbody>
+      {[...db.payouts].reverse().map((p) => <tr key={p.id}><td>{fmtDate(p.at)}</td><td>{leaderboard().find((r) => r.code === p.code)?.name || p.code}</td><td><b>{inr(p.amount)}</b></td><td>{p.to}</td><td>{p.utr}</td></tr>)}</tbody></table></div>}
+    {toast && <Toast msg={toast} onDone={() => setToast('')} />}</>
+}
+
 /* ---------------- admin ---------------- */
 function Admin({ sec, arg, id }: { sec: string; arg?: string; id?: string }) {
   const { db } = useStore(); const [toast, setToast] = useState('')
+  if (sec === 'affiliates') return arg ? <Applicant key={arg} id={arg} /> : <Applicants />
+  if (sec === 'payouts') return <PayoutDesk />
+  if (sec === 'leaderboard') return <><Top title="Leaderboard" sub="All-time commission earned. Visible to affiliates and the team only." /><div className="g2" style={{ alignItems: 'start' }}><div className="panel"><LeaderList /></div><div className="panel"><h2>Commission by month</h2><MonthChart data={monthly()} /></div></div></>
   const paid = db.orders.filter((o) => o.status === 'paid'); const rev = paid.reduce((a, o) => a + o.amount, 0)
   const name = (id: string) => db.users.find((u) => u.id === id)?.name || '—'
   if (sec === 'orders') return <><Top title="Orders & refunds" sub="Approve refund requests within the 24-hour policy." />
@@ -368,12 +431,13 @@ function Admin({ sec, arg, id }: { sec: string; arg?: string; id?: string }) {
   if (sec === 'courses') return arg === 'new' ? <CourseEditor /> : arg === 'edit' && id ? <CourseEditor key={id} id={id} /> : <><Top title="Courses" sub="Add, publish and edit the courses learners can buy." right={<Link to="/manage/courses/new" className="btn btn-p btn-sm">Add a course</Link>} /><CourseList /></>
   if (sec === 'messages') return <><Top title="Messages" sub="From the contact form." />
     <div style={{ display: 'grid', gap: 12 }}>{db.messages.length ? [...db.messages].reverse().map((m, i) => <div key={i} className="panel"><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><b>{m.name} · <a className="link" href={`mailto:${m.email}`}>{m.email}</a></b><span className="dim">{fmtTime(m.at)}</span></div>{m.subject && <p style={{ marginTop: 6, fontWeight: 600 }}>{m.subject}</p>}<p className="muted" style={{ marginTop: 6 }}>{m.message}</p></div>) : <div className="panel"><Empty icon="mail" title="No messages" text="Contact form messages appear here." /></div>}</div></>
-  const affs = db.users.filter((u) => u.roles.includes('affiliate'))
+  const affs = db.users.filter((u) => u.aff?.status === 'approved'), waiting = db.users.filter((u) => u.aff?.status === 'pending').length
+  const comm = paid.reduce((a, o) => a + (o.commission || 0), 0), due = comm - db.payouts.reduce((a, p) => a + p.amount, 0)
   const byBundle = BUNDLES.map((b) => ({ b, n: paid.filter((o) => o.bundle === b.slug).length })).sort((a, c) => c.n - a.n)
   return <><Top title="Business overview" sub="Crafted Skills" />
-    <div className="kpis" style={{ marginBottom: 18 }}><Kpi l="Revenue" v={inr(rev)} e={`${paid.length} paid orders`} /><Kpi l="Students" v={db.users.length} /><Kpi l="Affiliates" v={affs.length} e={`${paid.filter((o) => o.refCode).length} referred sales`} /><Kpi l="Refund requests" v={db.orders.filter((o) => o.status === 'refund-requested').length} /></div>
+    <div className="kpis" style={{ marginBottom: 18 }}><Kpi l="Revenue" v={inr(rev)} e={`${paid.length} paid orders`} /><Kpi l="Commission" v={inr(comm)} e={<Link className="link" to="/manage/payouts">{inr(due)} to pay</Link>} /><Kpi l="Affiliates" v={affs.length} e={<Link className="link" to="/manage/affiliates">{waiting} waiting for approval</Link>} /><Kpi l="Refund requests" v={db.orders.filter((o) => o.status === 'refund-requested').length} /></div>
     <div className="g2"><div className="panel"><h2>Bundles sold</h2><div style={{ display: 'grid', gap: 10 }}>{byBundle.map(({ b, n }) => <div key={b.slug}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{b.name}</span><b>{n}</b></div><div className="prog"><i style={{ width: (paid.length ? (n / paid.length) * 100 : 0) + '%' }} /></div></div>)}</div></div>
-      <div className="panel"><h2>Top affiliates</h2>{leaderboard().length ? <table className="table"><tbody>{leaderboard().slice(0, 6).map((r) => <tr key={r.code}><td><b>{r.name}</b><div className="dim" style={{ fontSize: 12 }}>{r.code}</div></td><td>{r.sales} sales</td><td><b>{inr(r.value)}</b></td></tr>)}</tbody></table> : <Empty icon="trophy" title="No affiliates yet" text="Affiliate sign-ups appear here." />}</div></div></>
+      <div className="panel"><h2>Top affiliates</h2><LeaderList limit={5} /></div></div></>
 }
 
 /* ---------------- router ---------------- */
@@ -388,9 +452,9 @@ export default function Dashboard() {
     title = 'My learning'
     body = sec === '' ? <Overview u={user} /> : sec === 'learning' ? <Learning u={user} /> : sec === 'learn' && arg ? <Player key={arg} u={user} slug={arg} /> : sec === 'purchases' ? <Purchases u={user} /> : sec === 'certificates' ? <Certificates u={user} /> : sec === 'profile' ? <Profile u={user} /> : <Navigate to="/dashboard" replace />
   } else if (area === 'partner') {
-    if (!user.roles.includes('affiliate')) return <Shell user={user}><Top title="Affiliate program" sub="Recommend Crafted Skills and earn exciting commissions for every successful signup!" /><div className="panel"><Empty icon="rupee" title="Switch on affiliate mode" text="Get your personal links, track clicks and sales, and add your payout details."><AffBtn /></Empty></div></Shell>
+    if (!user.roles.includes('affiliate') || user.aff?.status !== 'approved') return user.aff ? <Navigate to="/become-affiliate" replace /> : <Shell user={user}><Top title="Affiliate program" sub="Recommend Crafted Skills and earn exciting commissions for every successful signup!" /><div className="panel"><Empty icon="rupee" title="Become an affiliate" text="Fill the form with your details, ID and bank account. After verification you get your own link."><AffBtn /></Empty></div></Shell>
     title = 'Affiliate'
-    body = sec === '' ? <Partner u={user} /> : sec === 'links' ? <Links u={user} /> : sec === 'referrals' ? <Referrals u={user} /> : sec === 'leaderboard' ? <Board u={user} /> : sec === 'payouts' ? <Payouts u={user} /> : <Navigate to="/partner" replace />
+    body = sec === '' ? <Partner u={user} /> : sec === 'links' ? <Links u={user} /> : sec === 'sales' ? <Sales u={user} /> : sec === 'leaderboard' ? <Board u={user} /> : sec === 'payouts' ? <Payouts u={user} /> : <Navigate to="/partner" replace />
   } else if (area === 'studio') {
     return <Navigate to={user.roles.includes('admin') ? '/manage/courses' : '/dashboard'} replace />
   } else if (area === 'manage') {

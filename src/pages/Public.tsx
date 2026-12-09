@@ -4,7 +4,7 @@ import { ABOUT, AFFILIATE, BUNDLES, CONTACT, FOUNDERS, HOME, SITE, TERMS } from 
 import { BundleCard, FbIcon, Icon, IgIcon, Mark, Seo, WaIcon, waLink } from '../components/ui'
 import { useMemo } from 'react'
 import { Showcase, SplitH } from '../components/motion'
-import { getProduct, saveMessage, useStore } from '../lib/store'
+import { ACCOUNTS, getProduct, getStoredRef, saveMessage, useStore } from '../lib/store'
 import { Faq } from './Home'
 
 export function PageHero({ eyebrow, title, lead, children, crumbs }: { eyebrow?: string; title: ReactNode; lead?: ReactNode; children?: ReactNode; crumbs?: ReactNode }) {
@@ -106,7 +106,9 @@ export function BundleDetail() {
   const b = getProduct(slug)
   if (!b) return <NotFound />
   const live = b.courses.filter((c) => c.status === 'Available now').length
-  const buy = <a href={waLink(`Hi Crafted Skills, I would like to join ${b.name}. Please share the details.`)} target="_blank" rel="noopener" className="btn btn-p btn-block">Enquire on WhatsApp</a>
+  // Courses are bought only through an approved affiliate's link; everyone else can enquire
+  const buy = ACCOUNTS && getStoredRef() ? <Link to={`/checkout/${b.slug}`} className="btn btn-p btn-block">Buy now</Link>
+    : <a href={waLink(`Hi Crafted Skills, I would like to join ${b.name}. Please share the details.`)} target="_blank" rel="noopener" className="btn btn-p btn-block">Enquire on WhatsApp</a>
   const includes = ['Learn in Kannada', 'Beginner-Friendly', 'Practical Learning', 'Guidance from Vaishnavi & Rachana', 'Certificate on completion']
   return <div className="has-mbuy">
     <Seo title={`${b.name} | Crafted Skills (CraftedSkills)`} desc={`${b.name}: ${b.courses.map((c) => c.name).join(', ')}. Learn in Kannada with Crafted Skills.`} />
@@ -146,16 +148,16 @@ export function Affiliate() {
     <Seo title="Affiliate Program | Crafted Skills (CraftedSkills)" desc={AFFILIATE.line} />
     <PageHero eyebrow="Crafted Skills" title={AFFILIATE.title} lead={AFFILIATE.line}>
       <div className="ctas">
-        <Link to={user ? '/partner' : '/signup?role=affiliate'} className="btn btn-p">Become an Affiliate</Link>
+        <Link to={user ? '/become-affiliate' : '/signup?role=affiliate'} className="btn btn-p">Become an Affiliate</Link>
         <Link to={user ? '/partner' : '/login?next=/partner'} className="btn btn-g">My Affiliate Dashboard</Link>
       </div>
       <p className="dim" style={{ marginTop: 14 }}>{AFFILIATE.cta}</p>
     </PageHero>
     <section className="sec tight"><div className="wrap">
       <div className="g3">
-        {[['user', 'Sign up as an affiliate', 'Create your free account and choose “Affiliate”. Already a learner? Switch on affiliate mode from your dashboard.'],
-          ['link', 'Share your link', 'Copy your personal link for any bundle, or share it straight to WhatsApp, Instagram or Facebook.'],
-          ['wallet', 'Track & get paid', 'See every click, sign-up and sale in your dashboard. Add your UPI or bank details for payouts.']].map(([i, t, d], k) =>
+        {[['user', 'Apply with your details', 'Fill the Become an Affiliate form with your photo, a government ID and your bank details.'],
+          ['link', 'Get your own link', 'Once you are verified, you get a link with your name to share on WhatsApp, Instagram or Facebook.'],
+          ['wallet', 'Track & get paid', 'See every sale and your commission in your dashboard. Crafted Skills pays it to your bank account.']].map(([i, t, d], k) =>
           <div key={t} className={`card step rv ${k === 1 ? 'hot' : ''}`}><span className="no">0{k + 1}</span><div className="ic"><Icon n={i} /></div><h3>{t}</h3><p>{d}</p></div>)}
       </div>
     </div></section>

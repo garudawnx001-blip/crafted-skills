@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Opening, { shouldOpen } from './components/Opening'
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { Footer, Header, WhatsAppFab, useReveal } from './components/ui'
 import Home from './pages/Home'
@@ -8,13 +8,18 @@ import { About, Affiliate, BundleDetail, Contact, Courses, FounderPage, NotFound
 import { Forgot, Login, Signup } from './pages/Auth'
 // the logged-in area and checkout load in the background after the page is up, so the first screen needs less code
 const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => import('./pages/Dashboard')
-const Checkout = lazy(loadCheckout), Dashboard = lazy(loadDashboard)
-import { captureRef } from './lib/store'
+const Checkout = lazy(loadCheckout), Dashboard = lazy(loadDashboard), Join = lazy(() => import('./pages/Join'))
+import { ACCOUNTS, captureRef } from './lib/store'
 import { FOUNDERS } from './data/site'
 
-// Launch phase (Dec 2026): no log in / sign up, no prices, no checkout, no affiliate pages.
-// Set to true to bring accounts, checkout, dashboards and the affiliate program back.
-const ACCOUNTS = false
+// Launch phase (Dec 2026): the live site has no log in / sign up, no prices, no checkout, no affiliate pages.
+// The affiliate system is built and switched on only in preview builds (VITE_ACCOUNTS=1) until the database is connected.
+// craftedskills.in/r/<name>[/<bundle>]: remember the affiliate, then open the courses
+function RefLanding() {
+  const { code = '', slug } = useParams(); const loc = useLocation()
+  useEffect(() => { captureRef(code, loc.pathname) }, [code, loc.pathname])
+  return <Navigate to={slug ? `/courses/${slug}` : '/courses'} replace />
+}
 const APP = /^\/(dashboard|partner|studio|manage)(\/|$)/
 const AUTH = /^\/(login|signup|forgot)(\/|$)/
 
@@ -100,6 +105,9 @@ function Frame() {
       <Route path="/terms" element={<Terms />} />
       {ACCOUNTS ? <>
         <Route path="/affiliate" element={<Affiliate />} />
+        <Route path="/become-affiliate" element={<Join />} />
+        <Route path="/r/:code" element={<RefLanding />} />
+        <Route path="/r/:code/:slug" element={<RefLanding />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/forgot" element={<Forgot />} />
@@ -108,7 +116,7 @@ function Frame() {
         <Route path="/partner/*" element={<Dashboard />} />
         <Route path="/studio/*" element={<Dashboard />} />
         <Route path="/manage/*" element={<Dashboard />} />
-      </> : ['/affiliate', '/login', '/signup', '/forgot', '/checkout/*', '/dashboard/*', '/partner/*', '/studio/*', '/manage/*'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
+      </> : ['/affiliate', '/become-affiliate', '/r/*', '/login', '/signup', '/forgot', '/checkout/*', '/dashboard/*', '/partner/*', '/studio/*', '/manage/*'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
       <Route path="*" element={<NotFound />} />
     </Routes></Suspense></div>
     {!app && !auth && <Footer />}

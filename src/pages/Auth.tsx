@@ -76,7 +76,7 @@ export function Signup() {
     if (!f.agree) x.agree = 'Please accept the Terms and Conditions.'
     setErrs(x); if (Object.keys(x).length) return
     setBusy(true)
-    try { const u = await signUp({ name: f.name, email: f.email, phone: '+91' + f.phone.replace(/\D/g, '').slice(-10), password: f.pw, role }); nav(q.get('next') || homeFor(u) + '?welcome=1', { replace: true }) }
+    try { const u = await signUp({ name: f.name, email: f.email, phone: '+91' + f.phone.replace(/\D/g, '').slice(-10), password: f.pw, role }); nav(role === 'affiliate' ? '/become-affiliate' : q.get('next') || homeFor(u) + '?welcome=1', { replace: true }) }
     catch (y) { setErr((y as Error).message) } finally { setBusy(false) }
   }
   const head = { learner: ['Start learning in Kannada', 'Create your free account. Buy a bundle when you are ready.'], affiliate: ['Join the affiliate program', 'Recommend Crafted Skills and earn exciting commissions for every successful signup!'] }[role]

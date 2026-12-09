@@ -14,19 +14,35 @@ export type User = {
   done?: { name: string; at: number }[] // completed courses (for certificates)
   days?: string[] // yyyy-mm-dd days with learning activity
   notes?: Record<string, string>
+  aff?: Application // the Become-an-Affiliate application (KYC + bank); the affiliate role is given only on approval
+}
+// KYC documents and bank details. In Supabase: a private table + private storage bucket that only the
+// Crafted Skills team can read (row-level security); the affiliate sees only masked values after submitting.
+export type Doc = { name: string; type: string; data?: string } // data = small data URL (preview only)
+export type Application = {
+  status: 'pending' | 'approved' | 'rejected'
+  fullName: string; age: number; phone: string; city: string; photo: string
+  idType: string; idFront: Doc; idBack?: Doc
+  bank: { holder: string; account: string; ifsc: string; upi: string }
+  submittedAt: number; decidedAt?: number; reason?: string
 }
 export type Order = {
   id: string; userId: string; bundle: string; amount: number; method: string
   refCode?: string; status: 'paid' | 'refund-requested' | 'refunded'; createdAt: number; paymentId: string
+  commission?: number; payoutId?: string // 60% of the amount to the affiliate whose link was used
 }
+export type Payout = { id: string; code: string; amount: number; orderIds: string[]; at: number; utr: string; to: string }
 export type Click = { code: string; at: number; path: string }
 export type Message = { name: string; email: string; subject: string; message: string; at: number }
 export type Lesson = { title: string; url: string }
 export type SellerCourse = { id: string; sellerId: string; sellerName: string; title: string; category: string; price: number; description: string; lessons: Lesson[]; status: 'draft' | 'review' | 'published' | 'rejected'; createdAt: number }
-type DB = { users: User[]; orders: Order[]; clicks: Click[]; messages: Message[]; courses: SellerCourse[] }
+type DB = { users: User[]; orders: Order[]; clicks: Click[]; messages: Message[]; courses: SellerCourse[]; payouts: Payout[] }
 
 const KEY = 'cs_db_v1', SKEY = 'cs_session', RKEY = 'cs_ref'
-const empty: DB = { users: [], orders: [], clicks: [], messages: [], courses: [] }
+const empty: DB = { users: [], orders: [], clicks: [], messages: [], courses: [], payouts: [] }
+export const ACCOUNTS = import.meta.env.VITE_ACCOUNTS === '1' // affiliate system on (preview builds only for now)
+export const COMMISSION = 0.6 // direct seller only, no second level
+export const AFF_MIN_AGE = 18
 // Preview only: accounts with these emails get the admin panel. In Supabase this is a server-side role.
 export const ADMIN_EMAILS = ['hello.craftedskills@gmail.com', 'founder@craftedskills.in']
 // Preview-only founder account (dummy) so the founders can try the manage area on any device.
@@ -77,7 +93,7 @@ export async function signUp(input: { name: string; email: string; phone: string
   const ref = getStoredRef()
   const user: User = {
     id: rid('u'), name: input.name.trim(), email, phone: input.phone.trim(),
-    roles: ['learner', ...(input.role !== 'learner' ? [input.role] : []), ...(ADMIN_EMAILS.includes(email) ? ['admin' as Role] : [])],
+    roles: ['learner', ...(ADMIN_EMAILS.includes(email) ? ['admin' as Role] : [])],
     refCode: makeRefCode(input.name), referredBy: ref && db.users.some((u) => u.refCode === ref) ? ref : undefined,
     createdAt: Date.now(), salt, hash: await hashPw(input.password, salt), started: [],
   }
@@ -105,24 +121,48 @@ export async function changePassword(oldPw: string, newPw: string) {
 export function updateProfile(p: Partial<Pick<User, 'name' | 'phone' | 'payout'>>) {
   const u = currentUser(); if (!u) return; Object.assign(u, p); commit()
 }
-export function addRole(r: Role) { const u = currentUser(); if (u && r !== 'admin' && !u.roles.includes(r)) { u.roles.push(r); commit() } }
-export const becomeAffiliate = () => addRole('affiliate')
 const today = () => new Date().toISOString().slice(0, 10)
 function touchDay(u: User) { u.days = [...new Set([...(u.days || []), today()])].slice(-60) }
 export function startCourse(name: string) { const u = currentUser(); if (u) { u.started = [...new Set([...(u.started || []), name])]; touchDay(u); commit() } }
 export function completeCourse(name: string) { const u = currentUser(); if (!u) return; if (!u.started?.includes(name)) u.started = [...(u.started || []), name]; if (!u.done?.some((d) => d.name === name)) u.done = [...(u.done || []), { name, at: Date.now() }]; touchDay(u); commit() }
 export function saveNote(course: string, text: string) { const u = currentUser(); if (!u) return; u.notes = { ...(u.notes || {}), [course]: text }; commit() }
 
-// Referral tracking
+// Referral tracking: approved affiliates share craftedskills.in/r/<name>. Last link opened wins, for 30 days.
+export const affBySlug = (slug: string) => db.users.find((u) => u.aff?.status === 'approved' && u.refCode === slug)
 export function captureRef(code: string, path: string) {
-  const c = code.trim().toUpperCase(); if (!/^[A-Z0-9]{3,12}$/.test(c)) return
+  const c = code.trim().toLowerCase(); if (!/^[a-z0-9-]{2,30}$/.test(c) || !affBySlug(c)) return false
   safeSet(RKEY, JSON.stringify({ code: c, at: Date.now() }))
   const last = db.clicks[db.clicks.length - 1]
   if (!(last && last.code === c && Date.now() - last.at < 30000)) { db.clicks.push({ code: c, at: Date.now(), path }); commit() }
+  return true
 }
 export function getStoredRef(): string | undefined {
-  try { const r = JSON.parse(safeGet(RKEY) || 'null'); if (r && Date.now() - r.at < 30 * 864e5) return r.code } catch { /* */ }
+  try { const r = JSON.parse(safeGet(RKEY) || 'null'); if (r && Date.now() - r.at < 30 * 864e5 && affBySlug(r.code)) return r.code } catch { /* */ }
   return undefined
+}
+
+// Become an Affiliate
+function slugFor(name: string) {
+  const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]/g, '').trim().split(/\s+/).slice(0, 2).join('-') || 'partner'
+  let s = base, n = 2
+  while (db.users.some((u) => u.refCode === s)) s = `${base}-${n++}`
+  return s
+}
+export function submitApplication(a: Omit<Application, 'status' | 'submittedAt'>) {
+  const u = currentUser(); if (!u) throw new Error('Please log in again.')
+  if (u.aff?.status === 'approved') throw new Error('You are already an approved affiliate.')
+  u.aff = { ...a, status: 'pending', submittedAt: Date.now() }
+  if (!u.phone) u.phone = a.phone
+  try { commit() } catch { throw new Error('Could not save the documents on this device. Try smaller photos.') }
+}
+const team = () => !!currentUser()?.roles.includes('admin')
+export function decideApplication(userId: string, approve: boolean, reason = '') {
+  if (!team()) return
+  const u = db.users.find((x) => x.id === userId); if (!u?.aff) return
+  u.aff.status = approve ? 'approved' : 'rejected'; u.aff.decidedAt = Date.now(); u.aff.reason = approve ? undefined : reason.trim()
+  if (approve) { if (!u.roles.includes('affiliate')) u.roles.push('affiliate'); if (!/^[a-z0-9-]+$/.test(u.refCode)) u.refCode = slugFor(u.aff.fullName || u.name) }
+  else u.roles = u.roles.filter((r) => r !== 'affiliate')
+  commit()
 }
 
 // Orders (test-mode payments)
@@ -136,10 +176,11 @@ export function getProduct(slug: string): (Bundle & { seller?: string }) | undef
 export function placeOrder(slug: string, method: string): Order {
   const u = currentUser(); const b = getProduct(slug)
   if (!u || !b) throw new Error('Please log in to continue.')
-  const own = u.refCode
-  let ref = u.referredBy || getStoredRef()
-  if (ref === own) ref = undefined
-  const o: Order = { id: 'CS' + Date.now().toString().slice(-8), userId: u.id, bundle: slug, amount: b.price, method, refCode: ref, status: 'paid', createdAt: Date.now(), paymentId: 'pay_test_' + Math.random().toString(36).slice(2, 12) }
+  // Courses are sold only through an approved affiliate's link
+  let ref = getStoredRef()
+  if (!ref) throw new Error('This course is sold through a Crafted Skills affiliate link.')
+  if (ref === u.refCode) ref = undefined // no commission on your own purchase
+  const o: Order = { id: 'CS' + Date.now().toString().slice(-8), userId: u.id, bundle: slug, amount: b.price, method, refCode: ref, status: 'paid', createdAt: Date.now(), paymentId: 'pay_test_' + Math.random().toString(36).slice(2, 12), commission: ref ? Math.round(b.price * COMMISSION) : undefined }
   db.orders.push(o); commit(); return o
 }
 export function requestRefund(id: string) { const o = db.orders.find((x) => x.id === id); if (o) { o.status = 'refund-requested'; commit() } }
@@ -147,21 +188,39 @@ export function saveMessage(m: Omit<Message, 'at'>) { db.messages.push({ ...m, a
 
 export function affiliateStats(code: string) {
   const clicks = db.clicks.filter((c) => c.code === code)
-  const signups = db.users.filter((u) => u.referredBy === code)
   const sales = db.orders.filter((o) => o.refCode === code && o.status === 'paid')
-  const value = sales.reduce((s, o) => s + o.amount, 0)
-  return { clicks, signups, sales, value }
+  const earned = sales.reduce((s, o) => s + (o.commission || 0), 0)
+  const paid = sales.filter((o) => o.payoutId).reduce((s, o) => s + (o.commission || 0), 0)
+  return { clicks, sales, earned, paid, due: earned - paid, payouts: db.payouts.filter((p) => p.code === code) }
 }
+// All-time commission earned, highest first. Visible only to affiliates and the Crafted Skills team.
 export function leaderboard() {
-  return db.users.filter((u) => u.roles.includes('affiliate')).map((u) => {
-    const s = affiliateStats(u.refCode); return { name: u.name, code: u.refCode, sales: s.sales.length, value: s.value }
-  }).sort((a, b) => b.value - a.value || b.sales - a.sales).slice(0, 10)
+  return db.users.filter((u) => u.aff?.status === 'approved').map((u) => {
+    const s = affiliateStats(u.refCode); return { id: u.id, name: u.aff!.fullName || u.name, photo: u.aff!.photo, code: u.refCode, sales: s.sales.length, earned: s.earned }
+  }).sort((a, b) => b.earned - a.earned || b.sales - a.sales)
 }
+// Monthly commission for the last n months (for graphs)
+export function monthly(code?: string, n = 6) {
+  const now = new Date(); return Array.from({ length: n }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - n + 1 + i, 1), e = new Date(d.getFullYear(), d.getMonth() + 1, 1)
+    const v = db.orders.filter((o) => o.status === 'paid' && o.refCode && (!code || o.refCode === code) && o.createdAt >= +d && o.createdAt < +e).reduce((s, o) => s + (o.commission || 0), 0)
+    return { l: d.toLocaleString('en-IN', { month: 'short' }), v }
+  })
+}
+// The team releases payouts by hand (bank / UPI transfer), then records them here
+export function markPaid(code: string, utr: string) {
+  if (!team()) return
+  const u = affBySlug(code); const due = db.orders.filter((o) => o.refCode === code && o.status === 'paid' && !o.payoutId && o.commission)
+  if (!u || !due.length) return
+  const p: Payout = { id: rid('po'), code, amount: due.reduce((s, o) => s + (o.commission || 0), 0), orderIds: due.map((o) => o.id), at: Date.now(), utr: utr.trim(), to: u.aff!.bank.upi || `A/c …${u.aff!.bank.account.slice(-4)}` }
+  due.forEach((o) => { o.payoutId = p.id }); db.payouts.push(p); commit()
+}
+export const mask = (v: string, keep = 4) => v ? '•'.repeat(Math.max(0, Math.min(8, v.length - keep))) + v.slice(-keep) : ''
 
 // Courses the founders add from the admin panel
 export function saveCourse(c: Omit<SellerCourse, 'id' | 'sellerId' | 'sellerName' | 'createdAt'> & { id?: string }) {
   const u = currentUser(); if (!u) throw new Error('Please log in again.')
-  if (!u.roles.includes('admin')) throw new Error('Only Crafted Skills admins can add courses.')
+  if (!u.roles.includes('admin')) throw new Error('Only the Crafted Skills team can add courses.')
   if (c.id) { const x = db.courses.find((y) => y.id === c.id); if (x) Object.assign(x, c) }
   else db.courses.push({ ...c, id: rid('c'), sellerId: u.id, sellerName: 'Crafted Skills', createdAt: Date.now() })
   commit()

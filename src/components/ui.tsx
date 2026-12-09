@@ -33,6 +33,8 @@ const icons: Record<string, ReactNode> = {
   phone: P('M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2'),
   search: <><circle cx="11" cy="11" r="7" />{P('M20 20l-3.5-3.5')}</>,
   left: P('M15 5l-7 7 7 7'), right: P('M9 5l7 7-7 7'), check: P('M5 12l5 5 9-10'), lock: <><rect x="4" y="10" width="16" height="11" rx="2" />{P('M8 10V7a4 4 0 0 1 8 0v3')}</>,
+  upload: P('M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3'), shield: P('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4'),
+  eye: <>{P('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z')}<circle cx="12" cy="12" r="3" /></>,
 }
 export function Icon({ n, s = 20 }: { n: string; s?: number }) {
   return <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[n]}</svg>

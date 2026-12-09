@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { SITE, TERMS, inr } from '../data/site'
 import { Icon, Mark, Seo } from '../components/ui'
-import { getProduct, ownsBundle, placeOrder, useStore, type Order } from '../lib/store'
+import { getProduct, getStoredRef, ownsBundle, placeOrder, useStore, type Order } from '../lib/store'
 import { NotFound, PageHero } from './Public'
 
 const METHODS = ['UPI', 'Card', 'Netbanking', 'Wallet'] as const
@@ -65,6 +65,8 @@ export default function Checkout() {
   const b = getProduct(slug)
   if (!b) return <NotFound />
   const owned = ownsBundle(slug, user)
+  // no prices on the site: the amount is shown only inside the payment window (Razorpay)
+  if (!getStoredRef() && !owned) return <><Seo title="Checkout | Crafted Skills" /><PageHero eyebrow="Crafted Skills" title="Buy through an affiliate link" lead="Crafted Skills courses are sold through our affiliates. Open the link your affiliate shared with you, or ask us on WhatsApp." /></>
   return <>
     <Seo title={`Checkout – ${b.name} | Crafted Skills`} />
     <PageHero crumbs={<><Link to="/courses">Courses</Link> / <Link to={`/courses/${b.slug}`}>{b.name}</Link> / Checkout</>} eyebrow="Secure checkout" title="Complete your enrollment" />
@@ -83,7 +85,7 @@ export default function Checkout() {
             </div>
             <div className="field"><label>Email (receipt is sent here)</label><input className="input" value={user.email} readOnly /></div>
             <div className="alert info">{TERMS.sections[1].list![0]}</div>
-            <button className="btn btn-p btn-block" onClick={() => setOpen(true)}><Icon n="lock" s={16} />Pay {inr(b.price)}</button>
+            <button className="btn btn-p btn-block" onClick={() => setOpen(true)}><Icon n="lock" s={16} />Proceed to payment</button>
             <p className="dim" style={{ fontSize: 13 }}>Questions before paying? Call or WhatsApp {SITE.phone}.</p>
           </div>}
       </div>
@@ -91,8 +93,7 @@ export default function Checkout() {
         <img src={b.image} alt="" width="1200" height="391" />
         <h2 style={{ fontFamily: 'var(--display)', fontWeight: 400, fontSize: 26 }}>{b.name}</h2>
         <div className="chips" style={{ margin: '10px 0 16px' }}>{b.courses.map((c) => <span key={c.name} className={`chip ${c.status === 'Available now' ? 'live' : ''}`}>{c.name}</span>)}</div>
-        <div className="ln"><span>Bundle price</span><span>{inr(b.price)}</span></div>
-        <div className="ln t"><span>Total</span><span>{inr(b.price)}</span></div>
+        <p className="dim" style={{ fontSize: 13 }}>The amount is shown in the secure payment window.</p>
       </aside>
     </div></section>
     {open && user && <PaySheet amount={b.price} name={b.name} onClose={() => setOpen(false)} onPaid={(m) => placeOrder(b.slug, m)} />}
