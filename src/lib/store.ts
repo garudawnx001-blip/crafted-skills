@@ -90,7 +90,7 @@ function makeRefCode(name: string) {
 }
 
 export function currentUser(): User | null { return db.users.find((u) => u.id === session) || null }
-export const normEmail = (e: string) => e.trim().toLowerCase()
+export const normEmail = (e: string) => e.trim().toLowerCase().replace(/\s+/g, "").replace(/[.,;]+$/, "")
 
 export async function signUp(input: { name: string; email: string; phone: string; password: string; role: Role }) {
   if (REMOTE) return r_signUp(input)
@@ -299,7 +299,7 @@ function friendly(m: string) {
   if (/email not confirmed/i.test(m)) return 'Please open the confirmation link we emailed you, then log in.'
   if (/already registered|already exists/i.test(m)) return 'An account with this email already exists. Please log in.'
   if (/password.*(least|short)/i.test(m)) return 'Use at least 8 characters for the password.'
-  if (/email address .* is invalid|invalid email/i.test(m)) return 'Please enter a real email address.'
+  if (/email address .* is invalid|invalid email|validate email|invalid format/i.test(m)) return 'Please enter a real email address.'
   if (/sending (confirmation|recovery|magic)/i.test(m)) return 'We could not send the email right now. Please try again in a few minutes.'
   if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a minute and try again.'
   if (/Not allowed/.test(m)) return 'Only the Crafted Skills team can do this.'
