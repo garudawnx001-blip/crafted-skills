@@ -279,7 +279,7 @@ export function ImportPage() {
         res = await sb.from('legacy_contacts').upsert(body.map((r) => ({ email: r[iE].trim().toLowerCase(), name: iN >= 0 ? r[iN] : null, phone: iP >= 0 ? r[iP] : null, tags: iT >= 0 ? r[iT] : null, created_at: iD >= 0 && r[iD] && !isNaN(Date.parse(r[iD])) ? new Date(r[iD]).toISOString() : null })), { onConflict: 'email' })
         if (!res.error) setMsg(`${body.length} contacts imported into Leads.`)
       } else {
-        res = await sb.from('legacy_affiliates').upsert(body.map((r) => ({ email: r[iE].trim().toLowerCase(), sales_amount: Math.round(num(r[iS])), commission: Math.round(num(r[iC])), leads: Math.round(num(r[iL])) })), { onConflict: 'email' })
+        res = await sb.from('legacy_affiliates').upsert(body.map((r) => ({ email: r[iE].trim().toLowerCase(), sales_amount: Math.round(num(r[iS])), commission: Math.round(num(r[iC]) * 100) / 100, leads: Math.round(num(r[iL])) })), { onConflict: 'email' })
         if (!res.error) setMsg(`${body.length} affiliates imported. Their old earnings count on the leaderboard once they are approved here.`)
       }
       if (res?.error) setMsg('Import failed: ' + res.error.message)
