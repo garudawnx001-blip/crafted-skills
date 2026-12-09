@@ -9,7 +9,7 @@ import { Forgot, Login, Signup } from './pages/Auth'
 // the logged-in area and checkout load in the background after the page is up, so the first screen needs less code
 const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => import('./pages/Dashboard')
 const Checkout = lazy(loadCheckout), Dashboard = lazy(loadDashboard), Join = lazy(() => import('./pages/Join'))
-import { ACCOUNTS, captureRef } from './lib/store'
+import { ACCOUNTS, captureRef, useStore } from './lib/store'
 import { FOUNDERS } from './data/site'
 
 // Launch phase (Dec 2026): the live site has no log in / sign up, no prices, no checkout, no affiliate pages.
@@ -31,6 +31,9 @@ function Frame() {
   const loc = useLocation(); const navigate = useNavigate()
   const [opening, setOpening] = useState(OPEN_FIRST)
   const done = useCallback(() => setOpening(false), [])
+  // password-reset link from the email: go straight to "set a new password"
+  const { recovery } = useStore()
+  useEffect(() => { if (recovery && loc.pathname !== '/forgot') navigate('/forgot', { replace: true }) }, [recovery]) // eslint-disable-line
   useReveal()
   // founder photos download quietly right after the page is up, so they are ready before anyone reaches them
   useEffect(() => {

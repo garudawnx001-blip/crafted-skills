@@ -468,8 +468,9 @@ function Admin({ sec, arg, id }: { sec: string; arg?: string; id?: string }) {
 
 /* ---------------- router ---------------- */
 export default function Dashboard() {
-  const { user } = useStore(); const loc = useLocation()
+  const { user, ready } = useStore(); const loc = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+  if (!ready) return null
   if (!user) return <Navigate to={loc.pathname.startsWith('/manage') ? '/login' : `/login?next=${encodeURIComponent(loc.pathname)}`} replace />
   const p = loc.pathname.split('/').filter(Boolean)
   const [area, sec = '', arg, arg2] = p

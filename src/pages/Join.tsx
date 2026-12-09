@@ -42,12 +42,13 @@ const Field = ({ id, label, err, children }: { id: string; label: string; err?: 
   <div className="field"><label htmlFor={id}>{label}</label>{children}{err && <small className="ferr" role="alert">{err}</small>}</div>
 
 export default function Join() {
-  const { user } = useStore()
+  const { user, ready } = useStore()
   const [step, setStep] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [errs, setErrs] = useState<Record<string, string>>({})
   const [p, setP] = useState({ fullName: user?.aff?.fullName || user?.name || '', age: user?.aff ? String(user.aff.age) : '', phone: user?.aff?.phone || user?.phone?.replace(/^\+91/, '') || '', city: user?.aff?.city || '', photo: user?.aff?.photo || '' })
   const [id, setId] = useState<{ idFront?: Doc; idBack?: Doc }>({ idFront: user?.aff?.idFront, idBack: user?.aff?.idBack })
   const [gd, setGd] = useState({ name: user?.aff?.guardian?.name || '', relation: user?.aff?.guardian?.relation || 'Mother' })
   const [bk, setBk] = useState({ holder: '', account: '', account2: '', ifsc: '', upi: '', agree: false })
+  if (!ready) return null
   if (!user) return <Navigate to="/signup?role=affiliate" replace />
   const a = user.aff
   if (a && a.status !== 'rejected') return <Status />
@@ -55,7 +56,7 @@ export default function Join() {
   const pick = async (f: File, set: (v: string | Doc) => void, photo?: boolean) => {
     setErr(''); try { set(photo ? await shrink(f, 360, 0.82) : await readDoc(f)) } catch (y) { setErr((y as Error).message) }
   }
-  const next = (e: FormEvent) => {
+  const next = async (e: FormEvent) => {
     e.preventDefault(); const x: Record<string, string> = {}
     if (step === 0) {
       if (p.fullName.trim().split(/\s+/).length < 1 || p.fullName.trim().length < 3) x.fullName = 'Enter your full name as on your ID.'
@@ -79,7 +80,7 @@ export default function Join() {
     if (step < 2) { setStep(step + 1); scrollTo({ top: 0, behavior: 'smooth' }); return }
     setBusy(true); setErr('')
     try {
-      submitApplication({ fullName: p.fullName.trim(), age: Number(p.age), phone: '+91' + p.phone.replace(/\D/g, '').slice(-10), city: p.city.trim(), photo: p.photo,
+      await submitApplication({ fullName: p.fullName.trim(), age: Number(p.age), phone: '+91' + p.phone.replace(/\D/g, '').slice(-10), city: p.city.trim(), photo: p.photo,
         idType: minor ? 'Parent’s Aadhaar card' : 'Aadhaar card', guardian: minor ? { name: gd.name.trim(), relation: gd.relation } : undefined, idFront: id.idFront!, idBack: id.idBack, bank: { holder: bk.holder.trim(), account: bk.account, ifsc: bk.ifsc, upi: bk.upi.trim().toLowerCase() } })
       scrollTo({ top: 0 })
     } catch (y) { setErr((y as Error).message) } finally { setBusy(false) }

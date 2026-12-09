@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { SITE, TESTIMONIALS } from '../data/site'
 import { Brand, Icon, Mark, PasswordInput, Seo } from '../components/ui'
-import { emailExists, logIn, resetPassword, signUp, type Role, type User } from '../lib/store'
+import { REMOTE, emailExists, logIn, resetPassword, sendPasswordReset, setNewPassword, signUp, useStore, type Role, type User } from '../lib/store'
 
 const ROLES: { r: 'learner' | 'affiliate'; t: string; s: string }[] = [
   { r: 'learner', t: 'Learner', s: 'Buy & learn' },
@@ -100,14 +100,19 @@ export function Signup() {
 }
 
 export function Forgot() {
-  const [step, setStep] = useState<1 | 2 | 3>(1); const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [err, setErr] = useState('')
-  const s1 = (e: FormEvent) => { e.preventDefault(); setErr(''); if (!okEmail(email)) return setErr('Enter a valid email.'); if (!emailExists(email)) return setErr('No account found with this email.'); setStep(2) }
-  const s2 = async (e: FormEvent) => { e.preventDefault(); setErr(''); if (pw.length < 8) return setErr('Use at least 8 characters.'); try { await resetPassword(email, pw); setStep(3) } catch (x) { setErr((x as Error).message) } }
+  const { user, recovery } = useStore()
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(REMOTE && (recovery || (user && /reset=1/.test(location.search))) ? 2 : 1); const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  useEffect(() => { if (REMOTE && recovery) setStep(2) }, [recovery])
+  const s1 = async (e: FormEvent) => { e.preventDefault(); setErr(''); if (!okEmail(email)) return setErr('Enter a valid email.')
+    if (REMOTE) { setBusy(true); try { await sendPasswordReset(email); setStep(4) } catch (x) { setErr((x as Error).message) } finally { setBusy(false) } return }
+    if (!emailExists(email)) return setErr('No account found with this email.'); setStep(2) }
+  const s2 = async (e: FormEvent) => { e.preventDefault(); setErr(''); if (pw.length < 8) return setErr('Use at least 8 characters.'); try { if (REMOTE) await setNewPassword(pw); else await resetPassword(email, pw); history.replaceState(null, '', location.pathname + location.hash); setStep(3) } catch (x) { setErr((x as Error).message) } }
   return <div className="auth"><Seo title="Reset password | Crafted Skills" /><Art />
     <div className="auth-box"><div className="auth-card">
       {step === 1 && <form className="form" onSubmit={s1} noValidate><div className="auth-mbrand"><Brand /></div><h1>Reset password</h1><p className="muted">Enter the email you signed up with.</p>{err && <div className="alert bad">{err}</div>}
-        <div className="field"><label htmlFor="fe">Email</label><input id="fe" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div><button className="btn btn-p btn-block">Continue</button><Link to="/login" className="btn btn-g btn-block">Back to log in</Link></form>}
-      {step === 2 && <form className="form" onSubmit={s2} noValidate><h1>New password</h1><div className="alert info">Preview mode: once the database is connected, a secure reset link is emailed to {email} instead of this step.</div>{err && <div className="alert bad">{err}</div>}
+        <div className="field"><label htmlFor="fe">Email</label><input id="fe" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div><button className="btn btn-p btn-block" disabled={busy}>{REMOTE ? (busy ? 'Sending…' : 'Send reset link') : 'Continue'}</button><Link to="/login" className="btn btn-g btn-block">Back to log in</Link></form>}
+      {step === 4 && <div className="empty"><div className="ei"><Icon n="check" /></div><h3>Check your email</h3><p>We sent a link to reset your password to {email}. Open it on this device.</p><Link to="/login" className="btn btn-g" style={{ marginTop: 18 }}>Back to log in</Link></div>}
+      {step === 2 && <form className="form" onSubmit={s2} noValidate><h1>New password</h1>{!REMOTE && <div className="alert info">Preview mode: once the database is connected, a secure reset link is emailed to {email} instead of this step.</div>}{err && <div className="alert bad">{err}</div>}
         <div className="field"><label htmlFor="fp">New password</label><PasswordInput id="fp" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></div><button className="btn btn-p btn-block">Save new password</button></form>}
       {step === 3 && <div className="empty"><div className="ei"><Icon n="check" /></div><h3>Password updated</h3><p>You can now log in with your new password.</p><Link to="/login" className="btn btn-p" style={{ marginTop: 18 }}>Log in</Link></div>}
     </div></div></div>
