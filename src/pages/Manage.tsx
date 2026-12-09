@@ -54,14 +54,15 @@ function series(orders: Order[], days: number, pick: (o: Order) => number) {
 export function BusinessOverview() {
   const { db } = useStore()
   const [range, setRange] = useState<7 | 30 | 90>(30)
-  const paid = db.orders.filter((o) => o.status === 'paid' || o.status === 'refund-requested')
+  const owners = db.orders.filter((o) => o.status === 'paid' || o.status === 'refund-requested')
+  const paid = owners.filter((o) => o.method !== 'enrolment') // free course access given on the old site is not a sale
   const sum = (a: Order[]) => a.reduce((s, o) => s + o.amount, 0)
   const since = (d: number) => paid.filter((o) => o.createdAt >= Date.now() - d * DAY)
   const t0 = new Date(); t0.setHours(0, 0, 0, 0)
   const today = paid.filter((o) => o.createdAt >= +t0)
   const prev = paid.filter((o) => o.createdAt >= Date.now() - 2 * range * DAY && o.createdAt < Date.now() - range * DAY)
   const cur = since(range), growth = sum(prev) ? Math.round(((sum(cur) - sum(prev)) / sum(prev)) * 100) : null
-  const students = new Set(paid.map((o) => o.userId)).size
+  const students = new Set(owners.map((o) => o.userId)).size
   const realUsers = db.users.filter((u) => !u.legacy && !u.id.startsWith('buyer-'))
   const newSignups = realUsers.filter((u) => u.createdAt >= Date.now() - range * DAY).length
   const affs = db.users.filter((u) => u.aff?.status === 'approved'), pending = db.users.filter((u) => u.aff?.status === 'pending')
@@ -113,14 +114,15 @@ export function BusinessOverview() {
 
 /* ---------- 2. Course catalogue: bundles, prices, courses, lessons, video upload ---------- */
 type CRow = { id: string; bundle: string; name: string; status: 'live' | 'soon'; position: number }
-type LRow = { id: string; bundle: string; course: string; title: string; position: number; video_id: string | null; minutes: number | null }
+type LRow = { id: string; bundle: string; course: string; title: string; position: number; video_id: string | null; minutes: number | null; section?: string | null; lesson_media?: { kind: string } | { kind: string }[] | null }
+const mediaOf = (l: LRow) => { const m = Array.isArray(l.lesson_media) ? l.lesson_media[0] : l.lesson_media; return m?.kind }
 type BRow = { slug: string; name: string; price: number; active: boolean }
 export function Catalog({ slug }: { slug?: string }) {
   const [bundles, setBundles] = useState<BRow[]>([]); const [courses, setCourses] = useState<CRow[]>([]); const [lessons, setLessons] = useState<LRow[]>([])
   const [msg, setMsg] = useState(''); const [tick, setTick] = useState(0)
   useEffect(() => { void (async () => {
     const sb = await supabase()
-    const [b, c, l] = await Promise.all([sb.from('bundles').select('*').order('price'), sb.from('courses').select('*').order('position'), sb.from('lessons').select('*').order('position')])
+    const [b, c, l] = await Promise.all([sb.from('bundles').select('*').order('price'), sb.from('courses').select('*').order('position'), sb.from('lessons').select('*, lesson_media(kind)').order('position')])
     setBundles(b.data || []); setCourses(c.data || []); setLessons(l.data || [])
   })() }, [tick])
   const reload = () => { setTick((t) => t + 1); void refreshAll() }
@@ -176,7 +178,7 @@ function CourseBox({ c, first, last, prevId, nextId, lessons, run, setMsg, reloa
       </div>
     </div>
     {open && <div className="cb-b">
-      {lessons.length ? <ol className="llist">{lessons.map((l, i) => <li key={l.id} className="lrow2"><span>{i + 1}</span><b>{l.title}</b><small>{l.video_id ? `Video ✓${l.minutes ? ` · ${l.minutes} min` : ''}` : 'No video yet'}</small>
+      {lessons.length ? <ol className="llist">{lessons.map((l, i) => <li key={l.id} className="lrow2"><span>{i + 1}</span><b>{l.title}{l.section && <div className="dim" style={{ fontSize: 12, fontWeight: 500 }}>{l.section}</div>}</b><small>{l.video_id ? `Video ✓${l.minutes ? ` · ${l.minutes} min` : ''}` : mediaOf(l) === 'youtube' ? 'YouTube video ✓' : mediaOf(l) ? 'Video ✓ · from old site' : 'No video yet'}</small>
         <button className="iconbtn" aria-label="Delete lesson" onClick={() => { if (confirm(`Delete lesson "${l.title}"?`)) void run((async () => (await sb()).from('lessons').delete().eq('id', l.id))(), 'Lesson deleted.') }}>🗑</button></li>)}</ol>
         : <p className="dim">No lessons yet.</p>}
       <form className="lform" onSubmit={addLesson}>

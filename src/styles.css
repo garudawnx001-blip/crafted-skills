@@ -1323,3 +1323,6 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .filebtn{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:12px;border:1.5px dashed var(--line2);cursor:pointer;font-size:14px;font-weight:600;color:var(--indigo);background:#fcfaff}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
 .filebtn:focus-within{border-color:var(--vio2)}
+.lscreen video{width:100%;height:100%;display:block;background:#000}
+.lsec{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:10px 2px 4px}
+.llist{max-height:560px;overflow:auto}

@@ -377,7 +377,7 @@ async function refresh() {
   for (const l of oldBuys as { email: string; bundle: string; amount: number; paid_at: string; name: string | null; phone: string | null }[]) {
     const id = 'old:' + l.email
     if (!next.users.some((u) => u.id === id)) next.users.push({ id, name: l.name || l.email.split('@')[0], email: l.email, phone: l.phone || '', roles: ['learner'], refCode: '', createdAt: Date.parse(l.paid_at), salt: '', hash: '', legacy: true })
-    next.orders.push({ id: 'systeme.io', userId: id, bundle: l.bundle, amount: l.amount, method: 'systeme.io', status: 'paid', createdAt: Date.parse(l.paid_at), paymentId: '' })
+    next.orders.push({ id: 'systeme.io', userId: id, bundle: l.bundle, amount: l.amount, method: l.amount ? 'systeme.io' : 'enrolment', status: 'paid', createdAt: Date.parse(l.paid_at), paymentId: '' })
   }
   next.orders.sort((a, b) => a.createdAt - b.createdAt)
 
