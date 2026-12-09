@@ -1,4 +1,5 @@
 import { BACKEND } from '../lib/pay'
+import { BusinessOverview, Catalog, ImportPage, Leads, Students } from './Manage'
 import { Lessons } from '../components/Lessons'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -6,7 +7,7 @@ import { BUNDLES, SITE, inr, type Bundle } from '../data/site'
 import { Brand, Icon, Mark, PasswordInput, Seo, Toast, waLink } from '../components/ui'
 import { Count } from '../components/motion'
 import {
-  COMMISSION, affiliateStats, couponLabel, couponUses, saveCoupon, setBlocked, toggleCoupon, changePassword, decideApplication, deleteCourse, getProduct, leaderboard, logOut, markPaid, mask, monthly, requestRefund, resolveRefund,
+  COMMISSION, REMOTE, affiliateStats, couponLabel, couponUses, saveCoupon, setBlocked, toggleCoupon, changePassword, decideApplication, deleteCourse, getProduct, leaderboard, logOut, markPaid, mask, monthly, requestRefund, resolveRefund,
   saveCourse, setCourseStatus, startCourse, completeCourse, saveNote, updateProfile, useStore, type SellerCourse, type User,
 } from '../lib/store'
 
@@ -25,9 +26,10 @@ function navFor(u: User): { title: string; items: Item[] }[] {
     { to: '/partner', label: 'Earnings', icon: 'rupee', end: true }, { to: '/partner/links', label: 'My links', icon: 'link' },
     { to: '/partner/sales', label: 'My sales', icon: 'users' }, { to: '/partner/leaderboard', label: 'Leaderboard', icon: 'trophy' }, { to: '/partner/payouts', label: 'Payouts', icon: 'wallet' }] })
   if (u.roles.includes('admin')) g.push({ title: 'Manage', items: [
-    { to: '/manage', label: 'Business', icon: 'grid', end: true }, { to: '/manage/affiliates', label: 'Affiliates', icon: 'shield' }, { to: '/manage/payouts', label: 'Payouts', icon: 'wallet' }, { to: '/manage/coupons', label: 'Coupons', icon: 'receipt' },
-    { to: '/manage/leaderboard', label: 'Leaderboard', icon: 'trophy' }, { to: '/manage/orders', label: 'Orders & refunds', icon: 'receipt' },
-    { to: '/manage/people', label: 'Students & affiliates', icon: 'users' }, { to: '/manage/courses', label: 'Courses', icon: 'play' }, { to: '/manage/courses/new', label: 'Add a course', icon: 'idea' }, { to: '/manage/messages', label: 'Messages', icon: 'mail' }] })
+    { to: '/manage', label: 'Overview', icon: 'grid', end: true }, { to: '/manage/courses', label: 'Courses & videos', icon: 'play' },
+    { to: '/manage/students', label: 'Students', icon: 'users' }, { to: '/manage/affiliates', label: 'Affiliates', icon: 'shield' }, { to: '/manage/payouts', label: 'Payouts', icon: 'wallet' },
+    { to: '/manage/orders', label: 'Orders & refunds', icon: 'receipt' }, { to: '/manage/coupons', label: 'Coupons', icon: 'receipt' }, { to: '/manage/leaderboard', label: 'Leaderboard', icon: 'trophy' },
+    { to: '/manage/leads', label: 'Leads', icon: 'user' }, { to: '/manage/import', label: 'Import', icon: 'upload' }, { to: '/manage/messages', label: 'Messages', icon: 'mail' }] })
   g.push({ title: 'Account', items: [{ to: '/dashboard/profile', label: 'Profile & security', icon: 'cog' }] })
   return g
 }
@@ -438,6 +440,13 @@ function Coupons() {
 /* ---------------- admin ---------------- */
 function Admin({ sec, arg, id }: { sec: string; arg?: string; id?: string }) {
   const { db } = useStore(); const [toast, setToast] = useState('')
+  if (REMOTE) {
+    if (sec === '') return <BusinessOverview />
+    if (sec === 'courses') return <Catalog key={arg || ''} slug={arg} />
+    if (sec === 'students') return <Students />
+    if (sec === 'leads') return <Leads />
+    if (sec === 'import') return <ImportPage />
+  }
   if (sec === 'affiliates') return arg ? <Applicant key={arg} id={arg} /> : <Applicants />
   if (sec === 'payouts') return <PayoutDesk />
   if (sec === 'coupons') return <Coupons />

@@ -2,7 +2,7 @@
 // The same function names will be backed by Supabase (Auth + Postgres) once the database is connected,
 // so pages don't change. See supabase/schema.sql.
 import { useSyncExternalStore } from 'react'
-import { bundleBySlug, type Bundle } from '../data/site'
+import { BUNDLES, bundleBySlug, type Bundle } from '../data/site'
 
 export type Role = 'learner' | 'affiliate' | 'admin'
 export type User = {
@@ -304,6 +304,7 @@ function friendly(m: string) {
   if (/^[A-Z][^_]{8,}\.$/.test(m)) return m // our own messages from the database
   return RERR
 }
+export async function refreshAll() { if (REMOTE) await refresh() }
 async function r_rpc(fn: string, args: Record<string, unknown>) { return call(sb!.rpc(fn, args), true) }
 
 const pub = (path?: string | null) => path ? sb!.storage.from('avatars').getPublicUrl(path).data.publicUrl : ''
@@ -444,6 +445,12 @@ if (REMOTE) {
   void (async () => {
     const { supabase } = await import('./pay')
     sb = await supabase()
+    // live course list (names + Available now / Coming Soon) managed by the founders
+    void sb.from('courses').select('bundle, name, status, position').order('position').then(({ data }) => {
+      if (!data?.length) return
+      for (const b of BUNDLES) { const cs = data.filter((c) => c.bundle === b.slug); if (cs.length) b.courses = cs.map((c) => ({ name: c.name, status: c.status === 'live' ? 'Available now' : 'Coming Soon' })) }
+      version++; subs.forEach((f) => f())
+    })
     sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') recovery = true; if (ev !== 'INITIAL_SESSION') setTimeout(() => void refresh(), 0) })
     await refresh().catch((e) => { console.error(e); done() })
   })()
