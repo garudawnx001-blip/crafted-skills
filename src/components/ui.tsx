@@ -112,8 +112,8 @@ export function Header() {
         <Brand id="hdr-brand" />
         <nav className="nav" aria-label="Main">{NAV.map(([to, l]) => <NavLink key={to} to={to} className={({ isActive }) => isActive ? 'on' : ''}>{l}</NavLink>)}</nav>
         <div className="acts">
-          {ACCOUNTS ? user ? <Link to="/dashboard" className="btn btn-p btn-sm hide-m">My dashboard</Link>
-            : <><Link to="/login" className="btn btn-g btn-sm hide-m">Log in</Link><Link to="/affiliate" className="btn btn-p btn-sm hide-m">Become an Affiliate</Link></>
+          {ACCOUNTS ? user ? <Link to="/dashboard" className="btn btn-p btn-sm hdr-aff">My dashboard</Link>
+            : <><Link to="/login" className="btn btn-g btn-sm hide-m">Log in</Link><Link to="/affiliate" className="btn btn-p btn-sm hdr-aff"><span className="l-full">Become an Affiliate</span><span className="l-mid">Join as Affiliate</span><span className="l-short">Affiliate</span></Link></>
             : <Link to="/courses" className="btn btn-p btn-sm hide-m">Explore courses</Link>}
           <button className={`burger ${open ? 'x' : ''}`} onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><i /></button>
         </div>

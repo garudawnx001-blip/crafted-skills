@@ -1246,3 +1246,10 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .mnav .acts>:first-child:nth-last-child(3){grid-column:1/-1}
 .nav a{white-space:nowrap}
 @media (min-width:761px) and (max-width:900px){.hdr .nav{gap:0}.hdr .nav a{padding:8px 8px;font-size:14px}.hdr .acts .btn-sm{padding-left:13px;padding-right:13px;font-size:13px}.hdr .acts{gap:6px}}
+@media (max-width:760px){.hdr .acts .hdr-aff{padding:0 14px;height:40px;font-size:13px;white-space:nowrap}}
+@media (max-width:359px){.hdr .acts .hdr-aff{display:none}}
+.hdr-aff .l-mid,.hdr-aff .l-short{display:none}
+@media (max-width:760px){.hdr .acts .hdr-aff{padding:0 13px;font-size:12.5px}.hdr-aff .l-full{display:none}.hdr-aff .l-mid{display:inline}}
+@media (max-width:399px){.hdr-aff .l-mid{display:none}.hdr-aff .l-short{display:inline}}
+@media (max-width:359px){.hdr .acts .hdr-aff{display:inline-flex}}
+@media (max-width:330px){.hdr .acts .hdr-aff{display:none}}
