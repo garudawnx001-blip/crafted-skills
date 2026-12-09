@@ -1,10 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { Icon, Seo, waLink } from '../components/ui'
-import { AFF_MIN_AGE, mask, submitApplication, useStore, type Doc } from '../lib/store'
+import { ADULT_AGE, AFF_MIN_AGE, mask, submitApplication, useStore, type Doc } from '../lib/store'
 import { PageHero } from './Public'
 
-const ID_TYPES = ['Aadhaar card', 'PAN card', 'Voter ID', 'Driving licence', 'Passport']
 const STEPS = ['Personal details', 'ID document', 'Bank details']
 
 // Photos are shrunk in the browser before upload so the form stays quick on mobile data
@@ -46,7 +45,8 @@ export default function Join() {
   const { user } = useStore()
   const [step, setStep] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [errs, setErrs] = useState<Record<string, string>>({})
   const [p, setP] = useState({ fullName: user?.aff?.fullName || user?.name || '', age: user?.aff ? String(user.aff.age) : '', phone: user?.aff?.phone || user?.phone?.replace(/^\+91/, '') || '', city: user?.aff?.city || '', photo: user?.aff?.photo || '' })
-  const [id, setId] = useState<{ idType: string; idFront?: Doc; idBack?: Doc }>({ idType: user?.aff?.idType || ID_TYPES[0], idFront: user?.aff?.idFront, idBack: user?.aff?.idBack })
+  const [id, setId] = useState<{ idFront?: Doc; idBack?: Doc }>({ idFront: user?.aff?.idFront, idBack: user?.aff?.idBack })
+  const [gd, setGd] = useState({ name: user?.aff?.guardian?.name || '', relation: user?.aff?.guardian?.relation || 'Mother' })
   const [bk, setBk] = useState({ holder: '', account: '', account2: '', ifsc: '', upi: '', agree: false })
   if (!user) return <Navigate to="/signup?role=affiliate" replace />
   const a = user.aff
@@ -63,9 +63,10 @@ export default function Join() {
       if (!/^[6-9]\d{9}$/.test(p.phone.replace(/\D/g, '').slice(-10))) x.phone = 'Enter a 10-digit mobile number.'
       if (p.city.trim().length < 2) x.city = 'Enter your town or city.'
       if (!p.photo) x.photo = 'Add a clear photo of your face. It shows on the leaderboard.'
+      if (age >= AFF_MIN_AGE && age < ADULT_AGE && gd.name.trim().length < 3) x.guardian = 'Enter your parent’s full name as on their Aadhaar.'
     } else if (step === 1) {
-      if (!id.idFront) x.idFront = 'Upload the front of your ID.'
-      if (id.idType === 'Aadhaar card' && !id.idBack) x.idBack = 'Upload the back of your Aadhaar card.'
+      if (!id.idFront) x.idFront = 'Upload the front of the Aadhaar card.'
+      if (!id.idBack) x.idBack = 'Upload the back of the Aadhaar card.'
     } else {
       if (bk.holder.trim().length < 3) x.holder = 'Enter the name exactly as in your bank account.'
       if (!/^\d{9,18}$/.test(bk.account)) x.account = 'Account number should be 9 to 18 digits.'
@@ -79,15 +80,16 @@ export default function Join() {
     setBusy(true); setErr('')
     try {
       submitApplication({ fullName: p.fullName.trim(), age: Number(p.age), phone: '+91' + p.phone.replace(/\D/g, '').slice(-10), city: p.city.trim(), photo: p.photo,
-        idType: id.idType, idFront: id.idFront!, idBack: id.idBack, bank: { holder: bk.holder.trim(), account: bk.account, ifsc: bk.ifsc, upi: bk.upi.trim().toLowerCase() } })
+        idType: minor ? 'Parent’s Aadhaar card' : 'Aadhaar card', guardian: minor ? { name: gd.name.trim(), relation: gd.relation } : undefined, idFront: id.idFront!, idBack: id.idBack, bank: { holder: bk.holder.trim(), account: bk.account, ifsc: bk.ifsc, upi: bk.upi.trim().toLowerCase() } })
       scrollTo({ top: 0 })
     } catch (y) { setErr((y as Error).message) } finally { setBusy(false) }
   }
+  const minor = Number(p.age) >= AFF_MIN_AGE && Number(p.age) < ADULT_AGE
   const inp = (k: keyof typeof p, extra: object = {}) => ({ id: 'j-' + k, className: 'input', value: p[k], onChange: (e: { target: { value: string } }) => setP({ ...p, [k]: e.target.value }), ...extra })
 
   return <>
     <Seo title="Become an Affiliate | Crafted Skills" />
-    <PageHero eyebrow="Crafted Skills affiliate" title="Become an Affiliate" lead="Fill in your details once. After your documents are verified, you get your own link to share." />
+    <PageHero eyebrow="Crafted Skills affiliate" title="Become an Affiliate" lead="Earn 60% of every sale you bring. Fill in your details once; after your documents are verified, you get your own link to share." />
     <section className="sec tight"><div className="wrap join">
       {a?.status === 'rejected' && <div className="alert bad" style={{ marginBottom: 16 }}>Your last application was not approved{a.reason ? `: ${a.reason}` : '.'} Please correct it and send again.</div>}
       <ol className="jsteps" aria-label="Steps">{STEPS.map((t, i) => <li key={t} className={i === step ? 'on' : i < step ? 'done' : ''}><i>{i < step ? <Icon n="check" s={14} /> : i + 1}</i><span>{t}</span></li>)}</ol>
@@ -102,21 +104,26 @@ export default function Join() {
             <Field id="j-age" label="Age" err={errs.age}><input {...inp('age', { inputMode: 'numeric', maxLength: 3 })} onChange={(e) => setP({ ...p, age: e.target.value.replace(/\D/g, '') })} /></Field>
             <Field id="j-phone" label="Mobile number" err={errs.phone}><input {...inp('phone', { type: 'tel', inputMode: 'numeric', autoComplete: 'tel-national', maxLength: 10, placeholder: '98765 43210' })} onChange={(e) => setP({ ...p, phone: e.target.value.replace(/\D/g, '') })} /></Field>
           </div>
+          {minor && <div className="panel" style={{ background: '#fcfaff', padding: 16, display: 'grid', gap: 12 }}>
+            <p style={{ fontSize: 14, margin: 0 }}><b>Under 18?</b> You can join with your parent’s permission. Next, you will upload your parent’s Aadhaar card.</p>
+            <div className="g2" style={{ gap: 12 }}>
+              <Field id="j-gn" label="Parent’s full name" err={errs.guardian}><input id="j-gn" className="input" value={gd.name} onChange={(e) => setGd({ ...gd, name: e.target.value })} /></Field>
+              <Field id="j-gr" label="Relation"><select id="j-gr" className="input" value={gd.relation} onChange={(e) => setGd({ ...gd, relation: e.target.value })}>{['Mother', 'Father', 'Guardian'].map((r) => <option key={r}>{r}</option>)}</select></Field>
+            </div></div>}
           <Field id="j-city" label="Town / city" err={errs.city}><input {...inp('city', { autoComplete: 'address-level2' })} /></Field>
           <Field id="j-email" label="Email"><input id="j-email" className="input" value={user.email} readOnly /></Field>
         </>}
         {step === 1 && <>
-          <h2>Government ID</h2>
-          <p className="muted" style={{ fontSize: 14 }}>Used only to verify you. Only the Crafted Skills team can see it.</p>
-          <Field id="j-idt" label="ID type"><select id="j-idt" className="input" value={id.idType} onChange={(e) => setId({ ...id, idType: e.target.value })}>{ID_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+          <h2>{minor ? `${gd.relation === 'Guardian' ? 'Guardian' : 'Parent'}’s Aadhaar card` : 'Aadhaar card'}</h2>
+          <p className="muted" style={{ fontSize: 14 }}>{minor ? `Upload the Aadhaar card of ${gd.name.trim() || 'your parent'}. ` : ''}Used only to verify you. Only the Crafted Skills team can see it.</p>
           <Upload id="j-idf" label="Front side" hint="Photo or PDF, all corners visible" value={id.idFront} onPick={(f) => pick(f, (v) => setId((o) => ({ ...o, idFront: v as Doc })))} />
           {errs.idFront && <small className="ferr" role="alert">{errs.idFront}</small>}
-          <Upload id="j-idb" label={id.idType === 'Aadhaar card' ? 'Back side' : 'Back side (if any)'} hint="Photo or PDF" value={id.idBack} onPick={(f) => pick(f, (v) => setId((o) => ({ ...o, idBack: v as Doc })))} />
+          <Upload id="j-idb" label="Back side" hint="Photo or PDF" value={id.idBack} onPick={(f) => pick(f, (v) => setId((o) => ({ ...o, idBack: v as Doc })))} />
           {errs.idBack && <small className="ferr" role="alert">{errs.idBack}</small>}
         </>}
         {step === 2 && <>
           <h2>Bank details</h2>
-          <p className="muted" style={{ fontSize: 14 }}>Your commission is paid here. The account must be in your own name.</p>
+          <p className="muted" style={{ fontSize: 14 }}>Your commission is paid here every 15 days. {minor ? 'You can give your parent’s account.' : 'The account must be in your own name.'}</p>
           <Field id="j-h" label="Account holder name" err={errs.holder}><input id="j-h" className="input" value={bk.holder} onChange={(e) => setBk({ ...bk, holder: e.target.value })} /></Field>
           <div className="g2" style={{ gap: 12 }}>
             <Field id="j-a" label="Account number" err={errs.account}><input id="j-a" className="input" inputMode="numeric" autoComplete="off" value={bk.account} onChange={(e) => setBk({ ...bk, account: e.target.value.replace(/\D/g, '') })} /></Field>
@@ -126,7 +133,7 @@ export default function Join() {
             <Field id="j-i" label="IFSC code" err={errs.ifsc}><input id="j-i" className="input" maxLength={11} value={bk.ifsc} onChange={(e) => setBk({ ...bk, ifsc: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })} /></Field>
             <Field id="j-u" label="UPI ID" err={errs.upi}><input id="j-u" className="input" placeholder="name@okaxis" value={bk.upi} onChange={(e) => setBk({ ...bk, upi: e.target.value.trim() })} /></Field>
           </div>
-          <label className="check"><input type="checkbox" checked={bk.agree} onChange={(e) => setBk({ ...bk, agree: e.target.checked })} /><span>I confirm these are my own details and agree to the <Link to="/terms" className="link">Terms and Conditions</Link>.</span></label>
+          <label className="check"><input type="checkbox" checked={bk.agree} onChange={(e) => setBk({ ...bk, agree: e.target.checked })} /><span>I confirm these are my own details and agree to the <Link to="/affiliate-terms" target="_blank" className="link">Affiliate Terms</Link>{minor ? ', and my parent agrees to my joining' : ''}.</span></label>
           {errs.agree && <small className="ferr" role="alert">{errs.agree}</small>}
         </>}
         <div className="jnav">
@@ -143,13 +150,13 @@ function Status() {
   const ok = a.status === 'approved'
   return <>
     <Seo title="Affiliate application | Crafted Skills" />
-    <PageHero eyebrow="Crafted Skills affiliate" title={ok ? 'You are approved 🎉' : a.status === 'pending' ? 'Application received' : 'Application not approved'}
-      lead={ok ? 'Your link is ready in your affiliate dashboard.' : a.status === 'pending' ? 'We are verifying your documents. Your link appears in your dashboard as soon as you are approved.' : (a.reason || 'Please check your details and apply again.')} />
+    <PageHero eyebrow="Crafted Skills affiliate" title={ok ? 'You are approved 🎉' : a.status === 'pending' ? 'Application received' : a.status === 'blocked' ? 'Affiliate account paused' : 'Application not approved'}
+      lead={ok ? 'Your link is ready in your affiliate dashboard.' : a.status === 'pending' ? 'We are verifying your documents. Your link appears in your dashboard as soon as you are approved.' : a.status === 'blocked' ? 'Your link is paused. Please contact Crafted Skills on WhatsApp.' : (a.reason || 'Please check your details and apply again.')} />
     <section className="sec tight"><div className="wrap join"><div className="panel jsum">
       <img src={a.photo} alt="" width="72" height="72" />
       <div><b>{a.fullName}</b><small>{a.city} · {a.phone}</small></div>
-      <span className={`badge ${ok ? 'ok' : 'warn'}`}>{ok ? 'Approved' : a.status === 'pending' ? 'In review' : 'Not approved'}</span>
-      <dl><dt>ID</dt><dd>{a.idType}</dd><dt>Bank</dt><dd>{a.bank.holder} · A/c {mask(a.bank.account)} · {a.bank.ifsc}</dd><dt>UPI</dt><dd>{a.bank.upi}</dd></dl>
+      <span className={`badge ${ok ? 'ok' : 'warn'}`}>{ok ? 'Approved' : a.status === 'pending' ? 'In review' : a.status === 'blocked' ? 'Paused' : 'Not approved'}</span>
+      <dl><dt>ID</dt><dd>{a.idType}{a.guardian ? ` (${a.guardian.relation}: ${a.guardian.name})` : ''}</dd><dt>Bank</dt><dd>{a.bank.holder} · A/c {mask(a.bank.account)} · {a.bank.ifsc}</dd><dt>UPI</dt><dd>{a.bank.upi}</dd></dl>
       <div className="jnav">{ok ? <Link to="/partner" className="btn btn-p">Open my affiliate dashboard</Link> : <a className="btn btn-g" href={waLink('Hi Crafted Skills, I applied to become an affiliate.')} target="_blank" rel="noopener">Questions? WhatsApp us</a>}
         <Link to="/dashboard" className="btn btn-g">My account</Link></div>
     </div></div></section>

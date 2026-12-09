@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { SITE, TERMS, inr } from '../data/site'
 import { Icon, Mark, Seo } from '../components/ui'
-import { getProduct, getStoredRef, ownsBundle, placeOrder, useStore, type Order } from '../lib/store'
+import { couponLabel, findCoupon, getProduct, getStoredRef, ownsBundle, placeOrder, priceAfter, useStore, type Coupon, type Order } from '../lib/store'
 import { NotFound, PageHero } from './Public'
 
 const METHODS = ['UPI', 'Card', 'Netbanking', 'Wallet'] as const
@@ -61,7 +61,7 @@ function PaySheet({ amount, name, onClose, onPaid }: { amount: number; name: str
 
 export default function Checkout() {
   const { slug = '' } = useParams(); const { user } = useStore()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false); const [cp, setCp] = useState<Coupon | undefined>()
   const b = getProduct(slug)
   if (!b) return <NotFound />
   const owned = ownsBundle(slug, user)
@@ -84,6 +84,7 @@ export default function Checkout() {
               <div className="field"><label>Mobile</label><input className="input" value={user.phone} readOnly /></div>
             </div>
             <div className="field"><label>Email (receipt is sent here)</label><input className="input" value={user.email} readOnly /></div>
+            <CouponBox cp={cp} setCp={setCp} />
             <div className="alert info">{TERMS.sections[1].list![0]}</div>
             <button className="btn btn-p btn-block" onClick={() => setOpen(true)}><Icon n="lock" s={16} />Proceed to payment</button>
             <p className="dim" style={{ fontSize: 13 }}>Questions before paying? Call or WhatsApp {SITE.phone}.</p>
@@ -96,6 +97,13 @@ export default function Checkout() {
         <p className="dim" style={{ fontSize: 13 }}>The amount is shown in the secure payment window.</p>
       </aside>
     </div></section>
-    {open && user && <PaySheet amount={b.price} name={b.name} onClose={() => setOpen(false)} onPaid={(m) => placeOrder(b.slug, m)} />}
+    {open && user && <PaySheet amount={cp ? priceAfter(b.price, cp) : b.price} name={b.name} onClose={() => setOpen(false)} onPaid={(m) => placeOrder(b.slug, m, cp?.code)} />}
   </>
+}
+
+function CouponBox({ cp, setCp }: { cp?: Coupon; setCp: (c?: Coupon) => void }) {
+  const [code, setCode] = useState(''); const [err, setErr] = useState('')
+  if (cp) return <div className="alert ok" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span>Coupon <b>{cp.code}</b> applied · {couponLabel(cp)}</span><button className="link" onClick={() => setCp(undefined)}>Remove</button></div>
+  return <div className="field"><label htmlFor="cpn">Coupon code (optional)</label><div className="copyrow"><input id="cpn" className="input" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr('') }} placeholder="e.g. NEWYEAR10" />
+    <button type="button" className="btn btn-g btn-sm" disabled={!code.trim()} onClick={() => { const c = findCoupon(code); if (c) setCp(c); else setErr('This coupon is not valid.') }}>Apply</button></div>{err && <small className="ferr" role="alert">{err}</small>}</div>
 }

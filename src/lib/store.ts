@@ -20,8 +20,9 @@ export type User = {
 // Crafted Skills team can read (row-level security); the affiliate sees only masked values after submitting.
 export type Doc = { name: string; type: string; data?: string } // data = small data URL (preview only)
 export type Application = {
-  status: 'pending' | 'approved' | 'rejected'
+  status: 'pending' | 'approved' | 'rejected' | 'blocked'
   fullName: string; age: number; phone: string; city: string; photo: string
+  guardian?: { name: string; relation: string } // under 18: applies with a parent's Aadhaar and consent
   idType: string; idFront: Doc; idBack?: Doc
   bank: { holder: string; account: string; ifsc: string; upi: string }
   submittedAt: number; decidedAt?: number; reason?: string
@@ -29,20 +30,23 @@ export type Application = {
 export type Order = {
   id: string; userId: string; bundle: string; amount: number; method: string
   refCode?: string; status: 'paid' | 'refund-requested' | 'refunded'; createdAt: number; paymentId: string
-  commission?: number; payoutId?: string // 60% of the amount to the affiliate whose link was used
+  commission?: number; payoutId?: string // 60% of the amount paid (incl. GST) to the affiliate whose link was used
+  coupon?: string; listPrice?: number
 }
+export type Coupon = { code: string; kind: 'pct' | 'flat'; value: number; active: boolean; at: number }
 export type Payout = { id: string; code: string; amount: number; orderIds: string[]; at: number; utr: string; to: string }
 export type Click = { code: string; at: number; path: string }
 export type Message = { name: string; email: string; subject: string; message: string; at: number }
 export type Lesson = { title: string; url: string }
 export type SellerCourse = { id: string; sellerId: string; sellerName: string; title: string; category: string; price: number; description: string; lessons: Lesson[]; status: 'draft' | 'review' | 'published' | 'rejected'; createdAt: number }
-type DB = { users: User[]; orders: Order[]; clicks: Click[]; messages: Message[]; courses: SellerCourse[]; payouts: Payout[] }
+type DB = { users: User[]; orders: Order[]; clicks: Click[]; messages: Message[]; courses: SellerCourse[]; payouts: Payout[]; coupons: Coupon[] }
 
 const KEY = 'cs_db_v1', SKEY = 'cs_session', RKEY = 'cs_ref'
-const empty: DB = { users: [], orders: [], clicks: [], messages: [], courses: [], payouts: [] }
+const empty: DB = { users: [], orders: [], clicks: [], messages: [], courses: [], payouts: [], coupons: [] }
 export const ACCOUNTS = import.meta.env.VITE_ACCOUNTS === '1' // affiliate system on (preview builds only for now)
 export const COMMISSION = 0.6 // direct seller only, no second level
-export const AFF_MIN_AGE = 18
+export const AFF_MIN_AGE = 15, ADULT_AGE = 18 // 15–17 apply with a parent's Aadhaar
+export const REFUND_MS = 24 * 3600e3 // commission is payable after the 24-hour refund window
 // Preview only: accounts with these emails get the admin panel. In Supabase this is a server-side role.
 export const ADMIN_EMAILS = ['hello.craftedskills@gmail.com', 'founder@craftedskills.in']
 // Preview-only founder account (dummy) so the founders can try the manage area on any device.
@@ -173,14 +177,17 @@ export function getProduct(slug: string): (Bundle & { seller?: string }) | undef
   const c = db.courses.find((x) => 'c-' + x.id === slug && x.status === 'published')
   return c ? { slug, name: c.title, price: c.price, image: 'img/hero-collage.webp', tint: '#cbb8ff', courses: c.lessons.map((l) => ({ name: l.title, status: 'Available now' as const })) } : undefined
 }
-export function placeOrder(slug: string, method: string): Order {
+export function placeOrder(slug: string, method: string, couponCode?: string): Order {
   const u = currentUser(); const b = getProduct(slug)
   if (!u || !b) throw new Error('Please log in to continue.')
   // Courses are sold only through an approved affiliate's link
   let ref = getStoredRef()
   if (!ref) throw new Error('This course is sold through a Crafted Skills affiliate link.')
   if (ref === u.refCode) ref = undefined // no commission on your own purchase
-  const o: Order = { id: 'CS' + Date.now().toString().slice(-8), userId: u.id, bundle: slug, amount: b.price, method, refCode: ref, status: 'paid', createdAt: Date.now(), paymentId: 'pay_test_' + Math.random().toString(36).slice(2, 12), commission: ref ? Math.round(b.price * COMMISSION) : undefined }
+  const o: Order = { id: 'CS' + Date.now().toString().slice(-8), userId: u.id, bundle: slug, amount: b.price, method, refCode: ref, status: 'paid', createdAt: Date.now(), paymentId: 'pay_test_' + Math.random().toString(36).slice(2, 12) }
+  const cp = couponCode ? findCoupon(couponCode) : undefined
+  if (cp) { o.coupon = cp.code; o.listPrice = b.price; o.amount = priceAfter(b.price, cp) }
+  if (ref) o.commission = Math.round(o.amount * COMMISSION)
   db.orders.push(o); commit(); return o
 }
 export function requestRefund(id: string) { const o = db.orders.find((x) => x.id === id); if (o) { o.status = 'refund-requested'; commit() } }
@@ -191,12 +198,14 @@ export function affiliateStats(code: string) {
   const sales = db.orders.filter((o) => o.refCode === code && o.status === 'paid')
   const earned = sales.reduce((s, o) => s + (o.commission || 0), 0)
   const paid = sales.filter((o) => o.payoutId).reduce((s, o) => s + (o.commission || 0), 0)
-  return { clicks, sales, earned, paid, due: earned - paid, payouts: db.payouts.filter((p) => p.code === code) }
+  const hold = sales.filter((o) => !o.payoutId && Date.now() - o.createdAt < REFUND_MS).reduce((s, o) => s + (o.commission || 0), 0)
+  return { clicks, sales, earned, paid, hold, due: earned - paid - hold, payouts: db.payouts.filter((p) => p.code === code) }
 }
 // All-time commission earned, highest first. Visible only to affiliates and the Crafted Skills team.
 export function leaderboard() {
   return db.users.filter((u) => u.aff?.status === 'approved').map((u) => {
-    const s = affiliateStats(u.refCode); return { id: u.id, name: u.aff!.fullName || u.name, photo: u.aff!.photo, code: u.refCode, sales: s.sales.length, earned: s.earned }
+    const s = affiliateStats(u.refCode), m0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()
+    return { id: u.id, name: u.aff!.fullName || u.name, photo: u.aff!.photo, code: u.refCode, sales: s.sales.length, earned: s.earned, month: s.sales.filter((o) => o.createdAt >= m0).reduce((a, o) => a + (o.commission || 0), 0) }
   }).sort((a, b) => b.earned - a.earned || b.sales - a.sales)
 }
 // Monthly commission for the last n months (for graphs)
@@ -210,10 +219,28 @@ export function monthly(code?: string, n = 6) {
 // The team releases payouts by hand (bank / UPI transfer), then records them here
 export function markPaid(code: string, utr: string) {
   if (!team()) return
-  const u = affBySlug(code); const due = db.orders.filter((o) => o.refCode === code && o.status === 'paid' && !o.payoutId && o.commission)
+  const u = affBySlug(code); const due = db.orders.filter((o) => o.refCode === code && o.status === 'paid' && !o.payoutId && o.commission && Date.now() - o.createdAt >= REFUND_MS)
   if (!u || !due.length) return
   const p: Payout = { id: rid('po'), code, amount: due.reduce((s, o) => s + (o.commission || 0), 0), orderIds: due.map((o) => o.id), at: Date.now(), utr: utr.trim(), to: u.aff!.bank.upi || `A/c …${u.aff!.bank.account.slice(-4)}` }
   due.forEach((o) => { o.payoutId = p.id }); db.payouts.push(p); commit()
+}
+// Discount coupons (made by the team). Prices stay hidden: the buyer sees only "10% off" until the payment window.
+export const findCoupon = (code: string) => db.coupons.find((c) => c.active && c.code === code.trim().toUpperCase())
+export const priceAfter = (price: number, c: Coupon) => Math.max(1, Math.round(c.kind === 'pct' ? price * (1 - c.value / 100) : price - c.value))
+export const couponLabel = (c: Coupon) => c.kind === 'pct' ? `${c.value}% off` : `₹${c.value} off`
+export function saveCoupon(c: Omit<Coupon, 'at' | 'active'>) {
+  if (!team()) return; const code = c.code.trim().toUpperCase()
+  if (!/^[A-Z0-9]{3,20}$/.test(code)) throw new Error('Use 3–20 letters or numbers, like NEWYEAR10.')
+  if (!(c.value > 0) || (c.kind === 'pct' && c.value > 90)) throw new Error(c.kind === 'pct' ? 'Discount should be 1–90%.' : 'Enter the discount amount.')
+  if (db.coupons.some((x) => x.code === code)) throw new Error('That code already exists.')
+  db.coupons.push({ ...c, code, active: true, at: Date.now() }); commit()
+}
+export function toggleCoupon(code: string) { const c = db.coupons.find((x) => x.code === code); if (c && team()) { c.active = !c.active; commit() } }
+export const couponUses = (code: string) => db.orders.filter((o) => o.coupon === code && o.status !== 'refunded').length
+export function setBlocked(userId: string, block: boolean) {
+  if (!team()) return; const u = db.users.find((x) => x.id === userId); if (!u?.aff) return
+  u.aff.status = block ? 'blocked' : 'approved'; u.aff.decidedAt = Date.now()
+  u.roles = block ? u.roles.filter((r) => r !== 'affiliate') : [...new Set([...u.roles, 'affiliate' as Role])]; commit()
 }
 export const mask = (v: string, keep = 4) => v ? '•'.repeat(Math.max(0, Math.min(8, v.length - keep))) + v.slice(-keep) : ''
 

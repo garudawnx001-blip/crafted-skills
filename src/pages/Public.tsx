@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ABOUT, AFFILIATE, BUNDLES, CONTACT, FOUNDERS, HOME, SITE, TERMS } from '../data/site'
+import { ABOUT, AFFILIATE, AFF_TERMS, BUNDLES, CONTACT, FOUNDERS, HOME, SITE, TERMS } from '../data/site'
 import { BundleCard, FbIcon, Icon, IgIcon, Mark, Seo, WaIcon, waLink } from '../components/ui'
 import { useMemo } from 'react'
 import { Showcase, SplitH } from '../components/motion'
@@ -157,7 +157,7 @@ export function Affiliate() {
       <div className="g3">
         {[['user', 'Apply with your details', 'Fill the Become an Affiliate form with your photo, a government ID and your bank details.'],
           ['link', 'Get your own link', 'Once you are verified, you get a link with your name to share on WhatsApp, Instagram or Facebook.'],
-          ['wallet', 'Track & get paid', 'See every sale and your commission in your dashboard. Crafted Skills pays it to your bank account.']].map(([i, t, d], k) =>
+          ['wallet', 'Earn 60% & get paid', 'Earn 60% of every sale. See it in your dashboard; Crafted Skills pays it to your bank account every 15 days.']].map(([i, t, d], k) =>
           <div key={t} className={`card step rv ${k === 1 ? 'hot' : ''}`}><span className="no">0{k + 1}</span><div className="ic"><Icon n={i} /></div><h3>{t}</h3><p>{d}</p></div>)}
       </div>
     </div></section>
@@ -182,6 +182,7 @@ export function Contact() {
         <a className="card" href={`mailto:${SITE.email}`}><div className="ic"><Icon n="mail" /></div><h3>Email Us</h3><p>{CONTACT.emailNote}</p><p style={{ color: 'var(--indigo)', fontWeight: 600, marginTop: 8 }}>{SITE.email}</p></a>
         <div className="card"><div className="ic"><Icon n="phone" /></div><h3>Call Us</h3><p>{CONTACT.callNote}</p><p style={{ color: 'var(--indigo)', fontWeight: 600, margin: '8px 0 14px' }}>{SITE.phone}</p>
           <div className="ctas" style={{ marginTop: 0 }}><a className="btn btn-p btn-sm" href={`tel:+${SITE.phoneRaw}`}><Icon n="phone" s={16} />Call now</a><a className="btn btn-g btn-sm" href={waLink()} target="_blank" rel="noopener"><span style={{ width: 16, display: 'inline-flex', fill: '#25d366' }}><WaIcon /></span>WhatsApp</a></div></div>
+        <div className="card"><div className="ic"><Icon n="pin" /></div><h3>Our Address</h3><p>{SITE.address}</p></div>
         <div className="card"><h3>{CONTACT.followTitle}</h3><p>{CONTACT.followText}</p><div className="soc"><a href={SITE.facebook} target="_blank" rel="noopener" aria-label="Facebook"><FbIcon /></a><a href={SITE.instagram} target="_blank" rel="noopener" aria-label="Instagram"><IgIcon /></a></div></div>
       </div>
       <div className="panel rv">
@@ -202,22 +203,25 @@ export function Contact() {
   </>
 }
 
-export function Terms() {
+export function AffiliateTerms() { return <Terms aff /> }
+export function Terms({ aff }: { aff?: boolean }) {
+  const T = aff ? AFF_TERMS : TERMS
   return <>
-    <Seo title="Terms and Conditions | Crafted Skills" desc="Crafted Skills Terms and Conditions, including the 24-hour refund policy." />
-    <PageHero eyebrow="Legal" title="Terms and Conditions" lead={TERMS.updated} />
+    <Seo title={aff ? 'Affiliate Terms | Crafted Skills' : 'Terms and Conditions | Crafted Skills'} desc={aff ? 'Crafted Skills Affiliate Program terms.' : 'Crafted Skills Terms and Conditions, including the 24-hour refund policy.'} />
+    <PageHero eyebrow="Legal" title={aff ? 'Affiliate Terms' : 'Terms and Conditions'} lead={T.updated} />
     <section className="sec tight"><div className="wrap" style={{ maxWidth: 900 }}>
       <div className="panel">
-        <h2 style={{ fontSize: 22 }}>Welcome to Crafted Skills</h2>
-        {TERMS.intro.map((p) => <p key={p} className="muted" style={{ marginTop: 12 }}>{p}</p>)}
-        {TERMS.sections.map((s) => <div key={s.h} style={{ marginTop: 30 }}>
+        <h2 style={{ fontSize: 22 }}>{aff ? 'Crafted Skills Affiliate Program' : 'Welcome to Crafted Skills'}</h2>
+        {T.intro.map((p) => <p key={p} className="muted" style={{ marginTop: 12 }}>{p}</p>)}
+        {T.sections.map((s) => <div key={s.h} style={{ marginTop: 30 }}>
           <h3 style={{ fontSize: 19, marginBottom: 10 }}>{s.h}</h3>
           {s.list && <ul style={{ paddingLeft: 20, display: 'grid', gap: 8, color: 'var(--muted)' }}>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>}
           {s.text && <p className="muted">{s.text}</p>}
           {s.note && <div className="alert info" style={{ marginTop: 14 }}>{s.note}</div>}
         </div>)}
-        <p className="muted" style={{ marginTop: 30 }}>{TERMS.outro}</p>
-        <p className="dim" style={{ marginTop: 8 }}>{TERMS.updated}</p>
+        <p className="muted" style={{ marginTop: 30 }}>{T.outro}</p>
+        <p className="dim" style={{ marginTop: 8 }}>{T.updated}</p>
+        <p className="dim" style={{ marginTop: 8, fontSize: 13 }}>{SITE.legalName} · {SITE.address}</p>
       </div>
     </div></section>
   </>

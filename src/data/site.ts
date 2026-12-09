@@ -12,7 +12,9 @@ export const SITE = {
   facebook: 'https://www.facebook.com/share/19bC5aq82Y/?mibextid=wwXIfr',
   instagram: 'https://www.instagram.com/craftedskillsofficial',
   // Affiliate commission is not published by the client yet. Set a number (e.g. 30) once confirmed.
-  commissionPercent: null as number | null,
+  commissionPercent: 60 as number | null,
+  legalName: 'CraftedSkills (Sole Proprietorship)',
+  address: '#00 Hundi, Gattadhala Post, Badaga Banangala, Virajpet Taluk, Kodagu District, Karnataka – 571253',
 }
 
 export const HOME = {
@@ -202,3 +204,46 @@ export const FAQ = [
   { q: 'Are the classes in Kannada?', a: 'Yes. ' + ABOUT.intro[1] },
   { q: 'Is it Crafted Skills or CraftedSkills?', a: 'Both — Crafted Skills is also written CraftedSkills. Our official website is craftedskills.in.' },
 ]
+
+// Draft affiliate terms written for the client to approve (Dec 2026)
+export const AFF_TERMS = {
+  updated: 'Last updated: December 2026',
+  intro: [
+    'These Affiliate Terms apply to everyone who joins the Crafted Skills Affiliate Program. Crafted Skills is run by CraftedSkills, a sole proprietorship based in Kodagu, Karnataka.',
+    'By submitting the Become an Affiliate form, you agree to these terms.',
+  ],
+  sections: [
+    { h: '1. Who can join', list: [
+      'You must be 15 years or older.',
+      'If you are 15 to 17 years old, you join with your parent’s or guardian’s permission, using their Aadhaar card. Your parent or guardian is responsible for your account.',
+      'You must give your real name, photo, Aadhaar card and bank details. Every application is checked by the Crafted Skills team before approval.',
+      'Buying a course does not make you an affiliate. Only approved applicants become affiliates.',
+    ] },
+    { h: '2. Your affiliate link', list: [
+      'After approval you get your own link with your name. Courses can be bought only through an affiliate link.',
+      'When someone opens your link, their purchase within 30 days counts for you. If they open another affiliate’s link later, the last link opened gets the sale.',
+      'Affiliates must buy courses like everyone else. You do not earn commission on your own purchase.',
+    ] },
+    { h: '3. Commission', list: [
+      'You earn 60% of the amount the buyer pays, including GST, for every sale made through your link.',
+      'If a buyer gets a refund under the 24-hour refund policy, the commission for that sale is cancelled.',
+      'There is no commission on second-level sales (people your buyers or other affiliates bring).',
+    ] },
+    { h: '4. Payouts', list: [
+      'Crafted Skills pays your commission every 15 days to the bank account or UPI ID you submitted.',
+      'Commission becomes payable after the 24-hour refund window of each sale ends.',
+      'To change your bank details, contact Crafted Skills. New details are verified again before the next payout.',
+      'Payouts may be subject to taxes deducted as required by law.',
+    ] },
+    { h: '5. How to promote', list: [
+      'Share only true information about Crafted Skills and its courses. Do not promise jobs, incomes or results.',
+      'Do not spam people, add them to groups without permission, or pretend to be Crafted Skills or its founders.',
+      'Do not offer your own discounts, cashback or refunds. Only official Crafted Skills coupons are valid.',
+    ] },
+    { h: '6. Leaderboard', text: 'Approved affiliates appear on the leaderboard with their name, photo, rank and earnings. The leaderboard is visible to all affiliates and the Crafted Skills team.' },
+    { h: '7. Pausing or closing an account', text: 'Crafted Skills may pause or close an affiliate account for fake documents, misleading promotion, spam or fraud. Commission from fraudulent or refunded sales is not paid. You can stop being an affiliate at any time by contacting us.' },
+    { h: '8. Your data', text: 'Your Aadhaar card and bank details are stored privately and are seen only by the Crafted Skills team, only to verify you and pay you.' },
+    { h: '9. Changes', text: 'Crafted Skills may update these terms. Important changes will be shared with affiliates before they apply.' },
+  ] as { h: string; list?: string[]; text?: string; note?: string }[],
+  outro: 'Questions? Call or WhatsApp +91 9008017290, or email hello.Craftedskills@gmail.com.',
+}

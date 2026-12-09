@@ -4,7 +4,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavig
 import { flushSync } from 'react-dom'
 import { Footer, Header, WhatsAppFab, useReveal } from './components/ui'
 import Home from './pages/Home'
-import { About, Affiliate, BundleDetail, Contact, Courses, FounderPage, NotFound, Terms } from './pages/Public'
+import { About, Affiliate, BundleDetail, Contact, Courses, FounderPage, NotFound, AffiliateTerms, Terms } from './pages/Public'
 import { Forgot, Login, Signup } from './pages/Auth'
 // the logged-in area and checkout load in the background after the page is up, so the first screen needs less code
 const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => import('./pages/Dashboard')
@@ -106,6 +106,7 @@ function Frame() {
       {ACCOUNTS ? <>
         <Route path="/affiliate" element={<Affiliate />} />
         <Route path="/become-affiliate" element={<Join />} />
+        <Route path="/affiliate-terms" element={<AffiliateTerms />} />
         <Route path="/r/:code" element={<RefLanding />} />
         <Route path="/r/:code/:slug" element={<RefLanding />} />
         <Route path="/login" element={<Login />} />
@@ -116,7 +117,7 @@ function Frame() {
         <Route path="/partner/*" element={<Dashboard />} />
         <Route path="/studio/*" element={<Dashboard />} />
         <Route path="/manage/*" element={<Dashboard />} />
-      </> : ['/affiliate', '/become-affiliate', '/r/*', '/login', '/signup', '/forgot', '/checkout/*', '/dashboard/*', '/partner/*', '/studio/*', '/manage/*'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
+      </> : ['/affiliate', '/become-affiliate', '/affiliate-terms', '/r/*', '/login', '/signup', '/forgot', '/checkout/*', '/dashboard/*', '/partner/*', '/studio/*', '/manage/*'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
       <Route path="*" element={<NotFound />} />
     </Routes></Suspense></div>
     {!app && !auth && <Footer />}

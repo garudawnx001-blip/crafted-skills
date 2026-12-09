@@ -134,7 +134,7 @@ export function Footer() {
         </div>
         <div><h4>Courses</h4><ul><li><Link to="/courses">Course bundles</Link></li>{BUNDLES.slice(0, 3).map((b) => <li key={b.slug}><Link to={`/courses/${b.slug}`}>{b.name}</Link></li>)}</ul></div>
         <div><h4>Company</h4><ul><li><Link to="/about">About us</Link></li><li><Link to="/contact">Contact us</Link></li><li><Link to="/terms">Terms and Conditions</Link></li></ul></div>
-        <div><h4>Contact</h4><ul><li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li><li><a href={`tel:+${SITE.phoneRaw}`}>{SITE.phone}</a></li><li><a href={waLink()} target="_blank" rel="noopener">WhatsApp us</a></li><li><a href={SITE.instagram} target="_blank" rel="noopener">Instagram</a></li><li><a href={SITE.facebook} target="_blank" rel="noopener">Facebook</a></li></ul></div>
+        <div><h4>Contact</h4><ul><li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li><li><a href={`tel:+${SITE.phoneRaw}`}>{SITE.phone}</a></li><li className="faddr">{SITE.address}</li><li><a href={waLink()} target="_blank" rel="noopener">WhatsApp us</a></li><li><a href={SITE.instagram} target="_blank" rel="noopener">Instagram</a></li><li><a href={SITE.facebook} target="_blank" rel="noopener">Facebook</a></li></ul></div>
       </div>
       <div className="bot"><span>© {new Date().getFullYear()} Crafted Skills. All rights reserved.</span><span>Crafted Skills, also written CraftedSkills · Karnataka, India</span></div>
     </div>
