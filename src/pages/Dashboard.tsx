@@ -149,7 +149,7 @@ function Player({ u, slug }: { u: User; slug: string }) {
     <div className="player">
       <div>
         <div className="screen"><div><Mark /><h3 className="h3">{c.name}</h3>
-          <p style={{ maxWidth: 440, margin: '10px auto 0' }}>{isLive ? 'Lesson videos for this course will play here as soon as Crafted Skills uploads them.' : 'This course is coming soon. It unlocks here automatically on release.'}</p>
+          <p style={{ maxWidth: 440, margin: '10px auto 0' }}>{isLive ? 'Pick a lesson below to watch. Mark the course complete when you finish to get your certificate.' : 'This course is coming soon. It unlocks here automatically on release.'}</p>
           {isLive && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
             {!u.started?.includes(c.name) && <button className="btn btn-w btn-sm" onClick={() => startCourse(c.name)}>Start course</button>}
             <button className="btn btn-o btn-sm" disabled={done(c.name)} onClick={() => { completeCourse(c.name); setToast('Course completed — certificate unlocked 🎉') }}>{done(c.name) ? 'Completed ✓' : 'Mark as complete'}</button></div>}</div></div>
