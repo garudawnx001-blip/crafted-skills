@@ -14,7 +14,7 @@ export const SITE = {
   // Affiliate commission is not published by the client yet. Set a number (e.g. 30) once confirmed.
   commissionPercent: 60 as number | null,
   legalName: 'CraftedSkills (Sole Proprietorship)',
-  address: '#00 Hundi, Gattadhala Post, Badaga Banangala, Virajpet Taluk, Kodagu District, Karnataka – 571253',
+  address: 'Hundi, Gattadhala Post, Badaga Banangala, Virajpet Taluk, Kodagu District, Karnataka – 571253',
 }
 
 export const HOME = {

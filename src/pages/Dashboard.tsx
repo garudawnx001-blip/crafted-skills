@@ -191,7 +191,7 @@ function Certificates({ u }: { u: User }) {
     {list.length ? <div className="g2" style={{ gap: 18 }}>{list.map((d) => <div key={d.name} className="panel">
       <div className="cert"><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Mark /><b style={{ fontFamily: 'var(--display)', fontWeight: 400, fontSize: 18, color: 'var(--indigo)' }}>Crafted Skills</b></div>
         <div><div className="dim" style={{ fontSize: 12, letterSpacing: '.16em', textTransform: 'uppercase' }}>Certificate of completion</div><h4>{u.name}</h4><div className="muted" style={{ fontSize: 14 }}>has completed <b style={{ color: 'var(--ink)' }}>{d.name}</b></div></div>
-        <div className="csigs">{[['Trainer', ''], ['Founder', 'Vaishnavi'], ['Co-founder', 'Rachana']].map(([r, n]) => <span key={r}><i>{n}</i><small>{r}</small></span>)}</div>
+        <div className="csigs">{[['Trainer', 'Vaishnavi & Rachana'], ['Founder', 'Vaishnavi'], ['Co-founder', 'Rachana']].map(([r, n]) => <span key={r}><i>{n}</i><small>{r}</small></span>)}</div>
         <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>Awarded {fmtDate(d.at)}</div></div>
       <a className="btn btn-g btn-sm" style={{ marginTop: 14 }} target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`I completed ${d.name} with Crafted Skills 🎉`)}`}>Share on WhatsApp</a>
     </div>)}</div>
@@ -243,14 +243,15 @@ export function MonthChart({ data }: { data: { l: string; v: number }[] }) {
 export function LeaderList({ me, limit }: { me?: string; limit?: number }) {
   const rows = leaderboard(); const top = Math.max(1, rows[0]?.earned || 0)
   const shown = limit ? rows.slice(0, limit) : rows
-  if (!rows.length) return <Empty icon="trophy" title="The board is waiting" text="Approved affiliates appear here with their earnings." />
+  const rewards = <div className="alert info" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon n="trophy" s={16} /><span><b>Rewards for top affiliates</b> · Coming soon</span></div>
+  if (!rows.length) return <div className="lb">{rewards}<Empty icon="trophy" title="The board is waiting" text="Approved affiliates appear here with their earnings." /></div>
   const mine = me ? rows.findIndex((r) => r.code === me) : -1
   const star = rows.reduce((b, r) => (r.month > (b?.month || 0) ? r : b), undefined as (typeof rows)[number] | undefined)
   const row = (r: (typeof rows)[number], i: number) => <div key={r.id} className={`lb-row ${r.code === me ? 'me' : ''}`}>
     <span className="rk">{['🥇', '🥈', '🥉'][i] || i + 1}</span>{r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <span className="av" />}
     <div style={{ minWidth: 0 }}><b>{r.name}{r.code === me && ' (you)'}</b>{star?.code === r.code && <span className="badge ok" style={{ marginTop: 4, display: 'inline-block' }}>⭐ Top this month</span>}<div className="bar"><i style={{ width: `${(r.earned / top) * 100}%`, animationDelay: i * 50 + 'ms' }} /></div></div>
     <span className="amt">{inr(r.earned)}</span></div>
-  return <div className="lb">{shown.map(row)}{mine >= shown.length && <>{<div className="dim" style={{ textAlign: 'center' }}>…</div>}{row(rows[mine], mine)}</>}</div>
+  return <div className="lb">{rewards}{shown.map(row)}{mine >= shown.length && <>{<div className="dim" style={{ textAlign: 'center' }}>…</div>}{row(rows[mine], mine)}</>}</div>
 }
 function Partner({ u }: { u: User }) {
   const s = affiliateStats(u.refCode); const { copy, toastEl } = useCopy(); const rank = leaderboard().findIndex((r) => r.code === u.refCode) + 1
