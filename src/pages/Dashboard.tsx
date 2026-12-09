@@ -47,7 +47,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         {groups.map((g) => <div key={g.title}><div className="sl">{g.title}</div>{g.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => isActive ? 'on' : ''}><Icon n={i.icon} />{i.label}</NavLink>)}</div>)}
         {!user.roles.includes('affiliate') && <><div className="sl">Earn</div><NavLink to="/become-affiliate"><Icon n="rupee" />{user.aff?.status === 'pending' ? 'Affiliate application' : 'Become an affiliate'}</NavLink></>}
       </div>
-      <div className="me"><span className="avatar">{user.name[0].toUpperCase()}</span><div style={{ minWidth: 0 }}><b>{user.name}</b><small>{user.roles.filter((r) => r !== 'learner').map(roleName).join(' · ') || 'Learner'}</small></div>
+      <div className="me"><span className="avatar">{(user.name || "?")[0].toUpperCase()}</span><div style={{ minWidth: 0 }}><b>{user.name}</b><small>{user.roles.filter((r) => r !== 'learner').map(roleName).join(' · ') || 'Learner'}</small></div>
         <button aria-label="Log out" style={{ marginLeft: 'auto', color: 'var(--muted)' }} onClick={() => { logOut(); nav('/') }}><Icon n="logout" /></button></div>
     </aside>
     <div style={{ minWidth: 0 }}>

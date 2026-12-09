@@ -348,7 +348,7 @@ async function refresh() {
   const users: User[] = profiles.map((p: { id: string; name: string; email: string; phone: string; is_team: boolean; created_at: string }) => {
     const a = affs.find((x: { user_id: string }) => x.user_id === p.id)
     const k = kycs.find((x: { user_id: string }) => x.user_id === p.id)
-    const u: User = { id: p.id, name: p.name, email: p.email, phone: p.phone, createdAt: Date.parse(p.created_at), salt: '', hash: '',
+    const u: User = { id: p.id, name: p.name || (p.email || "").split("@")[0] || "Team", email: p.email, phone: p.phone, createdAt: Date.parse(p.created_at), salt: '', hash: '',
       roles: ['learner', ...(a?.status === 'approved' ? ['affiliate' as Role] : []), ...(p.is_team ? ['admin' as Role] : [])], refCode: a?.slug || '' }
     if (a) u.aff = { status: a.status, fullName: a.full_name, age: a.age, phone: a.phone, city: a.city, photo: pub(a.photo_path),
       guardian: a.guardian_name ? { name: a.guardian_name, relation: a.guardian_relation } : undefined,
