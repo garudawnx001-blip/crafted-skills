@@ -4,6 +4,8 @@ import { SITE, TESTIMONIALS } from '../data/site'
 import { Brand, Icon, Mark, PasswordInput, Seo } from '../components/ui'
 import { REMOTE, emailExists, logIn, resetPassword, sendPasswordReset, setNewPassword, signUp, useStore, type Role, type User } from '../lib/store'
 
+// '+91 98765 43210', '09876543210' and '9876543210' all become 9876543210; anything else stays invalid
+const mobile10 = (v: string) => { const d = v.replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d }
 const ROLES: { r: 'learner' | 'affiliate'; t: string; s: string }[] = [
   { r: 'learner', t: 'Learner', s: 'Buy & learn' },
   { r: 'affiliate', t: 'Affiliate', s: 'Share & earn' },
@@ -71,12 +73,12 @@ export function Signup() {
     if (f.name.trim().length < 2) x.name = 'Please enter your full name.'
     if (!okEmail(f.email)) x.email = 'Please enter a valid email.'
     else if (emailExists(f.email)) x.email = 'This email already has an account. Please log in.'
-    if (!/^[6-9]\d{9}$/.test(f.phone.replace(/\D/g, '').slice(-10))) x.phone = 'Enter a 10-digit Indian mobile number.'
+    if (!/^[6-9]\d{9}$/.test(mobile10(f.phone))) x.phone = 'Enter a 10-digit Indian mobile number.'
     if (f.pw.length < 8) x.pw = 'Use at least 8 characters.'
     if (!f.agree) x.agree = 'Please accept the Terms and Conditions.'
     setErrs(x); if (Object.keys(x).length) return
     setBusy(true)
-    try { const u = await signUp({ name: f.name, email: f.email, phone: '+91' + f.phone.replace(/\D/g, '').slice(-10), password: f.pw, role }); nav(role === 'affiliate' ? '/become-affiliate' : q.get('next') || homeFor(u) + '?welcome=1', { replace: true }) }
+    try { const u = await signUp({ name: f.name, email: f.email, phone: '+91' + mobile10(f.phone), password: f.pw, role }); nav(role === 'affiliate' ? '/become-affiliate' : q.get('next') || homeFor(u) + '?welcome=1', { replace: true }) }
     catch (y) { setErr((y as Error).message) } finally { setBusy(false) }
   }
   const head = { learner: ['Start learning in Kannada', 'Create your free account. Buy a bundle when you are ready.'], affiliate: ['Join the affiliate program', 'Recommend Crafted Skills and earn exciting commissions for every successful signup!'] }[role]

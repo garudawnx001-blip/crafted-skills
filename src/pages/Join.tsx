@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { Icon, Seo, waLink } from '../components/ui'
 import { ADULT_AGE, AFF_MIN_AGE, mask, submitApplication, useStore, type Doc } from '../lib/store'
+const mobile10 = (v: string) => { const d = v.replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d }
 import { PageHero } from './Public'
 
 const STEPS = ['Personal details', 'ID document', 'Bank details']
@@ -61,7 +62,7 @@ export default function Join() {
     if (step === 0) {
       if (p.fullName.trim().split(/\s+/).length < 1 || p.fullName.trim().length < 3) x.fullName = 'Enter your full name as on your ID.'
       const age = Number(p.age); if (!age || age < AFF_MIN_AGE || age > 100) x.age = `You need to be ${AFF_MIN_AGE} or older.`
-      if (!/^[6-9]\d{9}$/.test(p.phone.replace(/\D/g, '').slice(-10))) x.phone = 'Enter a 10-digit mobile number.'
+      if (!/^[6-9]\d{9}$/.test(mobile10(p.phone))) x.phone = 'Enter a 10-digit mobile number.'
       if (p.city.trim().length < 2) x.city = 'Enter your town or city.'
       if (!p.photo) x.photo = 'Add a clear photo of your face. It shows on the leaderboard.'
       if (age >= AFF_MIN_AGE && age < ADULT_AGE && gd.name.trim().length < 3) x.guardian = 'Enter your parent’s full name as on their Aadhaar.'
@@ -80,7 +81,7 @@ export default function Join() {
     if (step < 2) { setStep(step + 1); scrollTo({ top: 0, behavior: 'smooth' }); return }
     setBusy(true); setErr('')
     try {
-      await submitApplication({ fullName: p.fullName.trim(), age: Number(p.age), phone: '+91' + p.phone.replace(/\D/g, '').slice(-10), city: p.city.trim(), photo: p.photo,
+      await submitApplication({ fullName: p.fullName.trim(), age: Number(p.age), phone: '+91' + mobile10(p.phone), city: p.city.trim(), photo: p.photo,
         idType: minor ? 'Parent’s Aadhaar card' : 'Aadhaar card', guardian: minor ? { name: gd.name.trim(), relation: gd.relation } : undefined, idFront: id.idFront!, idBack: id.idBack, bank: { holder: bk.holder.trim(), account: bk.account, ifsc: bk.ifsc, upi: bk.upi.trim().toLowerCase() } })
       scrollTo({ top: 0 })
     } catch (y) { setErr((y as Error).message) } finally { setBusy(false) }

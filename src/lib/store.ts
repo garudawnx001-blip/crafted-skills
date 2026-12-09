@@ -207,7 +207,11 @@ export function placeOrder(slug: string, method: string, couponCode?: string): O
   db.orders.push(o); commit(); return o
 }
 export function requestRefund(id: string) { if (REMOTE) return void r_rpc('request_refund', { p_order: id }); const o = db.orders.find((x) => x.id === id); if (o) { o.status = 'refund-requested'; commit() } }
-export function saveMessage(m: Omit<Message, 'at'>) { if (REMOTE) { void sb?.from('messages').insert(m); return } db.messages.push({ ...m, at: Date.now() }); commit() }
+export async function saveMessage(m: Omit<Message, 'at'>) {
+  const clean = { name: m.name.trim().slice(0, 120), email: m.email.trim().slice(0, 200), subject: (m.subject || '').trim().slice(0, 200), message: m.message.trim().slice(0, 5000) }
+  if (REMOTE) { const { error } = await sb!.from('messages').insert(clean); if (error) throw new Error('Your message could not be sent. Please try again or WhatsApp us.'); return }
+  db.messages.push({ ...clean, at: Date.now() }); commit()
+}
 
 export function affiliateStats(code: string) {
   const clicks = db.clicks.filter((c) => c.code === code)
@@ -275,7 +279,16 @@ export function saveCourse(c: Omit<SellerCourse, 'id' | 'sellerId' | 'sellerName
 }
 export function setCourseStatus(id: string, status: SellerCourse['status']) { const x = db.courses.find((y) => y.id === id); if (x) { x.status = status; commit() } }
 export function deleteCourse(id: string) { const u = currentUser(); if (!u?.roles.includes('admin')) return; db.courses = db.courses.filter((c) => c.id !== id); commit() }
-export function resolveRefund(id: string, approve: boolean) { if (REMOTE) return void r_rpc('resolve_refund', { p_order: id, p_approve: approve }); const o = db.orders.find((x) => x.id === id); if (o) { o.status = approve ? 'refunded' as Order['status'] : 'paid'; commit() } }
+export async function resolveRefund(id: string, approve: boolean) {
+  if (REMOTE) {
+    if (!approve) { await r_rpc('resolve_refund', { p_order: id, p_approve: false }); return }
+    // approving sends the money back through Razorpay
+    const { data, error } = await sb!.functions.invoke('refund-order', { body: { order: id } })
+    if (error || data?.error) throw new Error(data?.error || 'Refund could not be started. Try again, or refund from the Razorpay dashboard.')
+    await refresh(); return
+  }
+  const o = db.orders.find((x) => x.id === id); if (o) { o.status = approve ? 'refunded' as Order['status'] : 'paid'; commit() }
+}
 
 /* ============================================================================================
    Database mode (Supabase). Loads what the logged-in person may see (row-level security decides),

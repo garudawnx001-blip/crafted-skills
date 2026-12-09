@@ -169,10 +169,10 @@ export function Affiliate() {
 export function Contact() {
   const [f, setF] = useState({ name: '', email: '', subject: '', message: '' })
   const [sent, setSent] = useState(false); const [err, setErr] = useState('')
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!f.name.trim() || !/^\S+@\S+\.\S+$/.test(f.email) || !f.message.trim()) { setErr('Please fill your name, a valid email and your message.'); return }
-    saveMessage(f); setSent(true); setErr('')
+    try { await saveMessage(f); setSent(true); setErr('') } catch (x) { setErr((x as Error).message) }
   }
   return <>
     <Seo title="Contact Crafted Skills | Call or WhatsApp +91 9008017290" desc={CONTACT.text} />
