@@ -247,3 +247,78 @@ export const AFF_TERMS = {
   ] as { h: string; list?: string[]; text?: string; note?: string }[],
   outro: 'Questions? Call or WhatsApp +91 9008017290, or email hello.Craftedskills@gmail.com.',
 }
+
+// Policy pages Razorpay asks for (drafted Dec 2026 for the client to approve)
+type Doc = { title: string; desc: string; updated: string; intro: string[]; sections: { h: string; list?: string[]; text?: string; note?: string }[]; outro: string }
+const CONTACT_LINE = 'Contact us: call or WhatsApp +91 9008017290, or email hello.Craftedskills@gmail.com.'
+export const POLICIES: Record<string, Doc> = {
+  privacy: {
+    title: 'Privacy Policy', desc: 'How Crafted Skills collects, uses and protects your personal information.', updated: 'Last updated: December 2026',
+    intro: ['This Privacy Policy explains how CraftedSkills (sole proprietorship), which runs Crafted Skills and craftedskills.in, collects, uses, stores and protects your personal information, in line with the Digital Personal Data Protection Act, 2023 and other applicable Indian laws.'],
+    sections: [
+      { h: '1. Information we collect', list: [
+        'Students: name, email address, mobile number, the courses you buy, your learning progress and certificates.',
+        'Affiliates: name, age, mobile number, town or city, photo, Aadhaar card (or a parent’s Aadhaar card for applicants aged 15 to 17), bank account number, IFSC and UPI ID.',
+        'Payments: payments are processed by Razorpay. We receive the payment status and reference, not your full card or bank login details.',
+        'Usage: basic technical information such as device type and pages visited, used to keep the website working and secure.',
+      ] },
+      { h: '2. How we use it', list: [
+        'To create your account, give you access to the courses you buy, and send receipts and login details.',
+        'To verify affiliates, track sales made through affiliate links, and pay commission.',
+        'To answer your questions and give student support.',
+        'To prevent fraud, misuse and unauthorized sharing of course content.',
+      ] },
+      { h: '3. Aadhaar and bank details', text: 'Affiliate Aadhaar cards and bank details are stored privately and can be seen only by the Crafted Skills team. They are used only to verify the affiliate and to pay commission. We never show them on the website or share them for marketing.' },
+      { h: '4. Who we share it with', list: [
+        'Razorpay, to process payments and refunds.',
+        'Our secure hosting, database, email and video-streaming providers, only as needed to run the service.',
+        'Government or law-enforcement authorities when required by law.',
+        'We do not sell your personal information.',
+      ] },
+      { h: '5. What other users can see', text: 'Approved affiliates appear on the affiliate leaderboard with their name, photo, rank and earnings. The leaderboard is visible only to affiliates and the Crafted Skills team.' },
+      { h: '6. How long we keep it', text: 'We keep your information for as long as your account is active and as long as needed for tax, accounting and legal purposes. Affiliate documents of rejected applications are deleted when they are no longer needed.' },
+      { h: '7. Your rights', list: [
+        'You can ask to see, correct or update your personal information.',
+        'You can ask us to delete your account and information, except what we must keep by law.',
+        'You can withdraw consent; this may mean we can no longer give you access or pay commission.',
+        'Parents or guardians can make these requests for applicants under 18.',
+      ] },
+      { h: '8. Security', text: 'We use secure connections (HTTPS), access controls and private storage to protect your information. No system is completely secure, so please keep your login details safe and do not share them.' },
+      { h: '9. Contact and grievances', text: 'For any privacy question, request or complaint, contact us at hello.Craftedskills@gmail.com or +91 9008017290. Address: Hundi, Gattadhala Post, Badaga Banangala, Virajpet Taluk, Kodagu District, Karnataka – 571253.' },
+    ],
+    outro: 'We may update this policy when needed. The updated policy will be published on this page with the revised date.',
+  },
+  refund: {
+    title: 'Refund & Cancellation Policy', desc: 'Crafted Skills 24-hour refund policy.', updated: 'Last updated: December 2026',
+    intro: ['Crafted Skills courses are digital and are available in your dashboard right after payment. Please read the course details before buying.'],
+    sections: [
+      { h: '1. 24-hour refund window', list: [
+        'Students may request a refund within 24 hours of the original payment time.',
+        'Refund requests must be submitted through the official contact channel provided by Crafted Skills, along with proof of payment and enrollment details.',
+        'After the 24-hour period, refunds will not ordinarily be available, except where required by applicable law or where a refund is otherwise agreed to by Crafted Skills.',
+      ] },
+      { h: '2. How refunds are paid', list: [
+        'Approved refunds will be returned through the original payment method wherever possible.',
+        'Once approved, refunds are usually started within 5–7 working days. The time taken for the amount to reflect may depend on the payment provider or bank.',
+        'Course access is removed when a refund is approved.',
+      ] },
+      { h: '3. Cancellation', text: 'Because courses are delivered instantly online, an order cannot be cancelled after payment except through the 24-hour refund policy above.' },
+      { h: '4. Failed or double payments', text: 'If money was taken from your account but the course did not appear, or you were charged twice, contact us with the payment reference. We will either give you access or refund the extra amount.' },
+    ],
+    outro: CONTACT_LINE,
+  },
+  delivery: {
+    title: 'Delivery Policy', desc: 'How Crafted Skills courses are delivered.', updated: 'Last updated: December 2026',
+    intro: ['Crafted Skills sells online video courses. Nothing is shipped to your address.'],
+    sections: [
+      { h: '1. Instant online access', list: [
+        'After a successful payment, the course bundle appears in your Crafted Skills dashboard immediately.',
+        'You also receive a receipt and your login details by email.',
+        'Courses marked “Coming Soon” are added to your dashboard as soon as they are released, at no extra cost.',
+      ] },
+      { h: '2. Access period', text: 'Course access is lifetime for the enrolled student, subject to the Terms and Conditions.' },
+      { h: '3. Problems with access', text: 'If the course does not appear within 30 minutes of payment, contact us with your payment reference and we will fix it.' },
+    ],
+    outro: CONTACT_LINE,
+  },
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { SITE, TERMS, inr } from '../data/site'
 import { Icon, Mark, Seo } from '../components/ui'
+import { BACKEND, payWithRazorpay, supabase } from '../lib/pay'
 import { couponLabel, findCoupon, getProduct, getStoredRef, ownsBundle, placeOrder, priceAfter, useStore, type Coupon, type Order } from '../lib/store'
 import { NotFound, PageHero } from './Public'
 
@@ -61,7 +62,14 @@ function PaySheet({ amount, name, onClose, onPaid }: { amount: number; name: str
 
 export default function Checkout() {
   const { slug = '' } = useParams(); const { user } = useStore()
-  const [open, setOpen] = useState(false); const [cp, setCp] = useState<Coupon | undefined>()
+  const [open, setOpen] = useState(false); const [cp, setCp] = useState<Coupon | undefined>(); const [busy, setBusy] = useState(false); const [payErr, setPayErr] = useState('')
+  const nav = useNavigate()
+  const pay = async () => {
+    if (!BACKEND) return setOpen(true)
+    setBusy(true); setPayErr('')
+    try { await payWithRazorpay({ bundle: slug, ref: getStoredRef() || '', coupon: cp?.code }); nav('/dashboard/learning?paid=1') }
+    catch (e) { setPayErr((e as Error).message) } finally { setBusy(false) }
+  }
   const b = getProduct(slug)
   if (!b) return <NotFound />
   const owned = ownsBundle(slug, user)
@@ -86,7 +94,8 @@ export default function Checkout() {
             <div className="field"><label>Email (receipt is sent here)</label><input className="input" value={user.email} readOnly /></div>
             <CouponBox cp={cp} setCp={setCp} />
             <div className="alert info">{TERMS.sections[1].list![0]}</div>
-            <button className="btn btn-p btn-block" onClick={() => setOpen(true)}><Icon n="lock" s={16} />Proceed to payment</button>
+            {payErr && <div className="alert bad" role="alert">{payErr}</div>}
+            <button className="btn btn-p btn-block" onClick={pay} disabled={busy}><Icon n="lock" s={16} />{busy ? 'Opening secure payment…' : 'Proceed to payment'}</button>
             <p className="dim" style={{ fontSize: 13 }}>Questions before paying? Call or WhatsApp {SITE.phone}.</p>
           </div>}
       </div>
@@ -105,5 +114,9 @@ function CouponBox({ cp, setCp }: { cp?: Coupon; setCp: (c?: Coupon) => void }) 
   const [code, setCode] = useState(''); const [err, setErr] = useState('')
   if (cp) return <div className="alert ok" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span>Coupon <b>{cp.code}</b> applied · {couponLabel(cp)}</span><button className="link" onClick={() => setCp(undefined)}>Remove</button></div>
   return <div className="field"><label htmlFor="cpn">Coupon code (optional)</label><div className="copyrow"><input id="cpn" className="input" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr('') }} placeholder="e.g. NEWYEAR10" />
-    <button type="button" className="btn btn-g btn-sm" disabled={!code.trim()} onClick={() => { const c = findCoupon(code); if (c) setCp(c); else setErr('This coupon is not valid.') }}>Apply</button></div>{err && <small className="ferr" role="alert">{err}</small>}</div>
+    <button type="button" className="btn btn-g btn-sm" disabled={!code.trim()} onClick={async () => {
+      let c: Coupon | undefined
+      if (BACKEND) { const { data } = await (await supabase()).rpc('check_coupon', { p_code: code }); if (data?.[0]) { const m = /^(\d+)% off$/.exec(data[0].label); c = { code: data[0].code, kind: m ? 'pct' : 'flat', value: Number(m ? m[1] : data[0].label.replace(/\D/g, '')), active: true, at: 0 } } }
+      else c = findCoupon(code)
+      if (c) setCp(c); else setErr('This coupon is not valid.') }}>Apply</button></div>{err && <small className="ferr" role="alert">{err}</small>}</div>
 }

@@ -4,7 +4,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavig
 import { flushSync } from 'react-dom'
 import { Footer, Header, WhatsAppFab, useReveal } from './components/ui'
 import Home from './pages/Home'
-import { About, Affiliate, BundleDetail, Contact, Courses, FounderPage, NotFound, AffiliateTerms, Terms } from './pages/Public'
+import { About, Affiliate, BundleDetail, Contact, Courses, FounderPage, NotFound, AffiliateTerms, Policy, Terms } from './pages/Public'
 import { Forgot, Login, Signup } from './pages/Auth'
 // the logged-in area and checkout load in the background after the page is up, so the first screen needs less code
 const loadCheckout = () => import('./pages/Checkout'), loadDashboard = () => import('./pages/Dashboard')
@@ -103,6 +103,7 @@ function Frame() {
       <Route path="/courses/:slug" element={<BundleDetail />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/terms" element={<Terms />} />
+      <Route path="/policy/:slug" element={<Policy />} />
       {ACCOUNTS ? <>
         <Route path="/affiliate" element={<Affiliate />} />
         <Route path="/become-affiliate" element={<Join />} />

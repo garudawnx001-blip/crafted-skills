@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ABOUT, AFFILIATE, AFF_TERMS, BUNDLES, CONTACT, FOUNDERS, HOME, SITE, TERMS } from '../data/site'
+import { ABOUT, AFFILIATE, AFF_TERMS, BUNDLES, CONTACT, FOUNDERS, HOME, POLICIES, SITE, TERMS } from '../data/site'
 import { BundleCard, FbIcon, Icon, IgIcon, Mark, Seo, WaIcon, waLink } from '../components/ui'
 import { useMemo } from 'react'
 import { Showcase, SplitH } from '../components/motion'
@@ -204,6 +204,24 @@ export function Contact() {
 }
 
 export function AffiliateTerms() { return <Terms aff /> }
+export function Policy() {
+  const { slug = '' } = useParams(); const P = POLICIES[slug]
+  if (!P) return <NotFound />
+  return <>
+    <Seo title={`${P.title} | Crafted Skills`} desc={P.desc} />
+    <PageHero eyebrow="Legal" title={P.title} lead={P.updated} />
+    <section className="sec tight"><div className="wrap" style={{ maxWidth: 900 }}><div className="panel">
+      {P.intro.map((t) => <p key={t} className="muted" style={{ marginTop: 4 }}>{t}</p>)}
+      {P.sections.map((s) => <div key={s.h} style={{ marginTop: 28 }}>
+        <h3 style={{ fontSize: 19, marginBottom: 10 }}>{s.h}</h3>
+        {s.list && <ul style={{ paddingLeft: 20, display: 'grid', gap: 8, color: 'var(--muted)' }}>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>}
+        {s.text && <p className="muted">{s.text}</p>}
+      </div>)}
+      <p className="muted" style={{ marginTop: 30 }}>{P.outro}</p>
+      <p className="dim" style={{ marginTop: 8, fontSize: 13 }}>{SITE.legalName} · {SITE.address}</p>
+    </div></div></section>
+  </>
+}
 export function Terms({ aff }: { aff?: boolean }) {
   const T = aff ? AFF_TERMS : TERMS
   return <>

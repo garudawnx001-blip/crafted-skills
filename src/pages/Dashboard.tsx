@@ -1,3 +1,5 @@
+import { BACKEND } from '../lib/pay'
+import { Lessons } from '../components/Lessons'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { BUNDLES, SITE, inr, type Bundle } from '../data/site'
@@ -147,6 +149,7 @@ function Player({ u, slug }: { u: User; slug: string }) {
           {isLive && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
             {!u.started?.includes(c.name) && <button className="btn btn-w btn-sm" onClick={() => startCourse(c.name)}>Start course</button>}
             <button className="btn btn-o btn-sm" disabled={done(c.name)} onClick={() => { completeCourse(c.name); setToast('Course completed — certificate unlocked 🎉') }}>{done(c.name) ? 'Completed ✓' : 'Mark as complete'}</button></div>}</div></div>
+        {BACKEND && isLive && <Lessons bundle={b.slug} course={c.name} />}
         <div className="ptabs" role="tablist">{([['overview', 'Overview'], ['notes', 'My notes'], ['help', 'Ask mentor']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'overview' && <div><h2 className="h3" style={{ fontSize: 24 }}>{c.name}</h2><p className="muted" style={{ marginTop: 8 }}>Learn {c.name} in Kannada — beginner-friendly and practical, at your own pace. Part of {b.name}.</p>
           <div className="chips" style={{ marginTop: 14 }}><span className="chip">Kannada</span><span className="chip">Beginner-Friendly</span><span className={`chip ${isLive ? 'live' : ''}`}>{c.status}</span></div></div>}
