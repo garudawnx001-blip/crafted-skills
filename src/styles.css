@@ -1236,3 +1236,7 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
   .paytbl td .input{width:100%;margin-top:6px}
   .paytbl td .btn{width:100%;margin-top:6px}
 }
+.csigs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.csigs span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.csigs i{display:block;width:100%;min-height:20px;border-bottom:1px solid var(--line2);font-family:var(--display);font-size:15px;color:var(--indigo);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.csigs small{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}

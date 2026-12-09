@@ -64,9 +64,9 @@ export const BUNDLES: Bundle[] = [
   { slug: 'crafted-career-and-finance', name: 'Crafted Career and Finance', price: 10999, image: 'img/b-career-finance.webp', tint: '#d6c6ff',
     courses: [c('Facebook Ads', true), c('Data Entry', true), c('Stock Market')] },
   { slug: 'crafted-passion', name: 'Crafted Passion', price: 13499, image: 'img/b-passion.webp', tint: '#c8dcff',
-    courses: [c('Tailoring'), c('Embroidery'), c('Ary Work'), c('Content Writing with AI', true)] },
+    courses: [c('Tailoring'), c('Embroidery'), c('Aari Work'), c('Content Writing with AI', true)] },
   { slug: 'crafted-beauty-and-creation', name: 'Crafted Beauty and Creation', price: 14999, image: 'img/b-beauty-creation.webp', tint: '#ffd0c4',
-    courses: [c('Content Creation', true), c('Make-Up'), c('Mehandi')] },
+    courses: [c('Content Creation'), c('Make-Up'), c('Mehandi')] },
 ]
 
 export const bundleBySlug = (s: string) => BUNDLES.find((b) => b.slug === s)

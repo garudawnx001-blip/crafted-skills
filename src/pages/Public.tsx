@@ -109,7 +109,7 @@ export function BundleDetail() {
   // Courses are bought only through an approved affiliate's link; everyone else can enquire
   const buy = ACCOUNTS && getStoredRef() ? <Link to={`/checkout/${b.slug}`} className="btn btn-p btn-block">Buy now</Link>
     : <a href={waLink(`Hi Crafted Skills, I would like to join ${b.name}. Please share the details.`)} target="_blank" rel="noopener" className="btn btn-p btn-block">Enquire on WhatsApp</a>
-  const includes = ['Learn in Kannada', 'Beginner-Friendly', 'Practical Learning', 'Guidance from Vaishnavi & Rachana', 'Certificate on completion']
+  const includes = ['Learn in Kannada', 'Beginner-Friendly', 'Practical Learning', 'Guidance from Vaishnavi & Rachana', 'Certificate on completion', 'Lifetime access']
   return <div className="has-mbuy">
     <Seo title={`${b.name} | Crafted Skills (CraftedSkills)`} desc={`${b.name}: ${b.courses.map((c) => c.name).join(', ')}. Learn in Kannada with Crafted Skills.`} />
     <section className="dhero"><div className="wrap dgrid"><div>
