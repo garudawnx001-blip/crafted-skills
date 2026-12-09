@@ -1,5 +1,5 @@
 import { BACKEND } from '../lib/pay'
-import { BusinessOverview, Catalog, ImportPage, Leads, Students } from './Manage'
+import { BusinessOverview, Catalog, ImportPage, Leads, OldAffiliates, Students } from './Manage'
 import { Lessons } from '../components/Lessons'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -72,7 +72,9 @@ function useMine(u: User) {
   const { db } = useStore()
   return useMemo(() => {
     const orders = db.orders.filter((o) => o.userId === u.id)
-    const owned = orders.filter((o) => o.status !== 'refunded').map((o) => getProduct(o.bundle)).filter(Boolean) as Bundle[]
+    const bought = orders.filter((o) => o.status !== 'refunded').map((o) => getProduct(o.bundle)).filter(Boolean) as Bundle[]
+    // the team can open every bundle to check lessons
+    const owned = u.roles.includes('admin') ? BUNDLES.map((b) => getProduct(b.slug)).filter(Boolean) as Bundle[] : [...new Map(bought.map((b) => [b.slug, b])).values()]
     return { orders, owned }
   }, [db.orders, u.id, db])
 }
@@ -376,7 +378,7 @@ function Applicants() {
         <td>{a.age}{a.guardian && <span className="badge warn" style={{ marginLeft: 6 }}>under 18</span>} · {a.city}</td><td>{fmtDate(a.submittedAt)}</td>
         {tab === 'approved' && <><td>{s.sales.length}</td><td><b>{inr(s.earned)}</b></td><td>{inr(s.due)}</td></>}
         <td style={{ textAlign: 'right' }}><Link className="link" to={`/manage/affiliates/${u.id}`}>{tab === 'pending' ? 'Review' : 'Open'}</Link></td></tr> })}
-    </tbody></table> : <Empty icon="shield" title={tab === 'pending' ? 'No applications waiting' : 'Nobody here yet'} text="New Become-an-Affiliate forms appear under In review." />}</div></>
+    </tbody></table> : <Empty icon="shield" title={tab === 'pending' ? 'No applications waiting' : 'Nobody here yet'} text="New Become-an-Affiliate forms appear under In review." />}</div>{REMOTE && <OldAffiliates />}</>
 }
 function Applicant({ id }: { id: string }) {
   const { db } = useStore(); const u = db.users.find((x) => x.id === id); const [show, setShow] = useState(false); const [reason, setReason] = useState(''); const [toast, setToast] = useState('')
@@ -455,7 +457,7 @@ function Admin({ sec, arg, id }: { sec: string; arg?: string; id?: string }) {
   const name = (id: string) => db.users.find((u) => u.id === id)?.name || '—'
   if (sec === 'orders') return <><Top title="Orders & refunds" sub="Approve refund requests within the 24-hour policy." />
     <div className="panel tscroll">{db.orders.length ? <table className="table"><thead><tr><th>Order</th><th>Student</th><th>Bundle</th><th>Affiliate</th><th>Amount</th><th>Status</th><th /></tr></thead><tbody>
-      {[...db.orders].reverse().map((o) => <tr key={o.id}><td><b>{o.id}</b><div className="dim" style={{ fontSize: 12 }}>{fmtTime(o.createdAt)}</div></td><td>{name(o.userId)}</td><td>{getProduct(o.bundle)?.name}</td><td>{o.refCode || '—'}</td><td><b>{inr(o.amount)}</b></td>
+      {[...db.orders].reverse().map((o, i) => <tr key={o.id + i}><td><b>{o.method === 'systeme.io' ? 'Old site (systeme.io)' : o.id}</b><div className="dim" style={{ fontSize: 12 }}>{fmtTime(o.createdAt)}</div></td><td>{name(o.userId)}</td><td>{getProduct(o.bundle)?.name}</td><td>{o.refCode || '—'}</td><td><b>{inr(o.amount)}</b></td>
         <td><span className={`badge ${o.status === 'paid' ? 'ok' : 'warn'}`}>{o.status}</span></td>
         <td style={{ whiteSpace: 'nowrap' }}>{o.status === 'refund-requested' && <><button className="link" onClick={() => { resolveRefund(o.id, true); setToast('Refund approved') }}>Approve</button><button className="link" style={{ marginLeft: 12 }} onClick={() => resolveRefund(o.id, false)}>Decline</button></>}</td></tr>)}
     </tbody></table> : <Empty icon="receipt" title="No orders yet" text="Orders appear here the moment a student pays." />}</div>{toast && <Toast msg={toast} onDone={() => setToast('')} />}</>

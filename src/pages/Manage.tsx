@@ -62,7 +62,8 @@ export function BusinessOverview() {
   const prev = paid.filter((o) => o.createdAt >= Date.now() - 2 * range * DAY && o.createdAt < Date.now() - range * DAY)
   const cur = since(range), growth = sum(prev) ? Math.round(((sum(cur) - sum(prev)) / sum(prev)) * 100) : null
   const students = new Set(paid.map((o) => o.userId)).size
-  const newSignups = db.users.filter((u) => u.createdAt >= Date.now() - range * DAY).length
+  const realUsers = db.users.filter((u) => !u.legacy && !u.id.startsWith('buyer-'))
+  const newSignups = realUsers.filter((u) => u.createdAt >= Date.now() - range * DAY).length
   const affs = db.users.filter((u) => u.aff?.status === 'approved'), pending = db.users.filter((u) => u.aff?.status === 'pending')
   const lb = leaderboard()
   const comm = lb.map((r) => affiliateStats(r.code)), due = comm.reduce((a, s) => a + s.due, 0), hold = comm.reduce((a, s) => a + s.hold, 0)
@@ -71,8 +72,8 @@ export function BusinessOverview() {
   const byBundle = BUNDLES.map((b) => ({ l: b.name, v: sum(cur.filter((o) => o.bundle === b.slug)), s: `· ${cur.filter((o) => o.bundle === b.slug).length} sold` })).sort((a, b) => b.v - a.v)
   const userName = (id: string) => db.users.find((u) => u.id === id)?.name || 'Someone'
   const feed = [
-    ...paid.map((o) => ({ t: o.createdAt, icon: 'rupee', text: <><b>{userName(o.userId)}</b> bought {bundleName(o.bundle)}{o.refCode && <> via <b>{o.refCode}</b></>}</>, amt: inr(o.amount) })),
-    ...db.users.map((u) => ({ t: u.createdAt, icon: 'user', text: <><b>{u.name || u.email}</b> created an account</>, amt: '' })),
+    ...paid.map((o) => ({ t: o.createdAt, icon: 'rupee', text: <><b>{userName(o.userId)}</b> bought {bundleName(o.bundle)}{o.refCode && <> via <b>{o.refCode}</b></>}{o.method === 'systeme.io' && <> on systeme.io</>}</>, amt: inr(o.amount) })),
+    ...realUsers.map((u) => ({ t: u.createdAt, icon: 'user', text: <><b>{u.name || u.email}</b> created an account</>, amt: '' })),
     ...db.users.filter((u) => u.aff).map((u) => ({ t: u.aff!.submittedAt, icon: 'shield', text: <><b>{u.aff!.fullName}</b> applied to become an affiliate</>, amt: '' })),
     ...db.payouts.map((p) => ({ t: p.at, icon: 'wallet', text: <>Payout sent to <b>{p.code}</b></>, amt: inr(p.amount) })),
     ...db.messages.map((m) => ({ t: m.at, icon: 'mail', text: <><b>{m.name}</b> sent a message</>, amt: '' })),
@@ -101,7 +102,7 @@ export function BusinessOverview() {
       <div className="panel"><div className="ph"><h2>Live activity</h2><span className="live">● Live</span></div>
         <ul className="feed">{feed.length ? feed.map((f, i) => <li key={i}><i><Icon n={f.icon} s={15} /></i><p>{f.text}<small>{ago(f.t)}</small></p>{f.amt && <b>{f.amt}</b>}</li>) : <li><p className="dim">Activity shows up here as it happens.</p></li>}</ul></div>
       <div className="panel"><div className="ph"><h2>Sales by bundle</h2><small>Last {range} days</small></div><HBars rows={byBundle} money /></div>
-      <div className="panel"><div className="ph"><h2>New sign-ups</h2><small>Last {range} days</small></div><AreaChart money={false} h={150} data={series(db.users.map((u) => ({ createdAt: u.createdAt } as Order)), range, () => 1)} /></div>
+      <div className="panel"><div className="ph"><h2>New sign-ups</h2><small>Last {range} days</small></div><AreaChart money={false} h={150} data={series(realUsers.map((u) => ({ createdAt: u.createdAt } as Order)), range, () => 1)} /></div>
       <div className="panel"><div className="ph"><h2>Top affiliates</h2><Link className="link" to="/manage/leaderboard">Leaderboard</Link></div>
         <HBars rows={lb.slice(0, 6).map((r) => ({ l: r.name, v: r.earned, s: `· ${r.sales} sales` }))} money /></div>
       <div className="panel"><div className="ph"><h2>Commission</h2><Link className="link" to="/manage/payouts">Payouts</Link></div>
@@ -165,7 +166,7 @@ function CourseBox({ c, first, last, prevId, nextId, lessons, run, setMsg, reloa
   }
   return <div className="panel cbox">
     <div className="cb-h">
-      <button className="cb-t" onClick={() => setOpen(!open)} aria-expanded={open}><Icon n="play" s={16} /><b>{c.name}</b><small>{lessons.length} lessons</small></button>
+      <button className="cb-t" onClick={() => setOpen(!open)} aria-expanded={open}><Icon n="play" s={16} /><b>{c.name}</b><small>{lessons.length} lesson{lessons.length === 1 ? "" : "s"}</small></button>
       <select className="input" value={c.status} aria-label={`Status of ${c.name}`} onChange={(e) => void run((async () => (await sb()).from('courses').update({ status: e.target.value }).eq('id', c.id))(), `${c.name} is now ${e.target.value === 'live' ? 'Available now' : 'Coming Soon'}.`)}><option value="live">Available now</option><option value="soon">Coming Soon</option></select>
       <div className="cb-a">
         <button className="iconbtn" disabled={first} onClick={() => prevId && void swap(prevId, -1)} aria-label="Move up">↑</button>
@@ -209,16 +210,13 @@ async function uploadVideo(title: string, file: File, onPct: (n: number) => void
 
 /* ---------- 3. Students ---------- */
 export function Students() {
-  const { db } = useStore(); const [q, setQ] = useState(''); const [legacy, setLegacy] = useState<{ email: string; bundle: string; name: string | null; phone: string | null; claimed_by: string | null }[]>([])
-  useEffect(() => { void supabase().then((s) => s.from('legacy_access').select('*')).then((r) => setLegacy(r.data || [])) }, [])
+  const { db } = useStore(); const [q, setQ] = useState('')
   const rows = useMemo(() => {
     const owned = new Map<string, Order[]>()
     db.orders.filter((o) => o.status === 'paid' || o.status === 'refund-requested').forEach((o) => owned.set(o.userId, [...(owned.get(o.userId) || []), o]))
-    const live = db.users.filter((u) => !u.id.startsWith('buyer-')).map((u) => ({ key: u.id, name: u.name, email: u.email, phone: u.phone, bundles: (owned.get(u.id) || []).map((o) => bundleName(o.bundle)), spent: (owned.get(u.id) || []).reduce((s, o) => s + o.amount, 0), joined: u.createdAt, status: u.aff?.status === 'approved' ? 'Affiliate' : (owned.get(u.id) || []).length ? 'Student' : 'Signed up' }))
-    const waiting = legacy.filter((l) => !l.claimed_by).reduce((m, l) => m.set(l.email, [...(m.get(l.email) || []), l]), new Map<string, typeof legacy>())
-    const old = [...waiting.entries()].map(([email, ls]) => ({ key: email, name: ls[0].name || '', email, phone: ls[0].phone || '', bundles: ls.map((l) => bundleName(l.bundle)), spent: 0, joined: 0, status: 'From systeme.io · not logged in yet' }))
-    return [...live, ...old].filter((r) => !q || `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(q.toLowerCase()))
-  }, [db, legacy, q])
+    const live = db.users.filter((u) => !u.id.startsWith('buyer-')).map((u) => ({ key: u.id, name: u.name, email: u.email, phone: u.phone, bundles: (owned.get(u.id) || []).map((o) => bundleName(o.bundle)), spent: (owned.get(u.id) || []).reduce((s, o) => s + o.amount, 0), joined: u.legacy ? 0 : u.createdAt, status: u.legacy ? 'From systeme.io · not logged in yet' : u.aff?.status === 'approved' ? 'Affiliate' : (owned.get(u.id) || []).length ? 'Student' : 'Signed up' }))
+    return live.filter((r) => !q || `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(q.toLowerCase()))
+  }, [db, q])
   return <>
     <Head title="Students" sub={`${rows.length} people`} right={<button className="btn btn-g btn-sm" onClick={() => csvDownload('crafted-skills-students.csv', [['Name', 'Email', 'Phone', 'Status', 'Bundles', 'Spent'], ...rows.map((r) => [r.name, r.email, r.phone, r.status, r.bundles.join(' | '), String(r.spent)])])}>Download list</button>} />
     <input className="input" placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 14, maxWidth: 360 }} />
@@ -303,4 +301,29 @@ export function ImportPage() {
 function csvDownload(name: string, rows: string[][]) {
   const text = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
+/* ---------- Affiliates from the old site ---------- */
+export function OldAffiliates() {
+  const { db } = useStore()
+  const [rows, setRows] = useState<{ email: string; sales_amount: number; commission: number; name: string; phone: string }[]>([])
+  useEffect(() => {
+    void supabase().then(async (s) => {
+      const [{ data: a }, { data: c }] = await Promise.all([s.from('legacy_affiliates').select('*').order('commission', { ascending: false }), s.from('legacy_contacts').select('email, name, phone')])
+      const byEmail = new Map((c || []).map((x: { email: string; name: string | null; phone: string | null }) => [x.email, x]))
+      setRows((a || []).map((x: { email: string; sales_amount: number; commission: number }) => ({ ...x, name: byEmail.get(x.email)?.name || x.email.split('@')[0], phone: byEmail.get(x.email)?.phone || '' })))
+    })
+  }, [])
+  if (!rows.length) return null
+  const joined = new Set(db.users.filter((u) => u.aff).map((u) => u.email))
+  const invite = (name: string) => encodeURIComponent(`Hi ${name.split(' ')[0]}, Crafted Skills has a new website. Please apply again as an affiliate here so we can pay your commission: ${location.origin}${location.pathname}#/become-affiliate`)
+  return <div className="panel tscroll" style={{ marginTop: 18 }}>
+    <div className="ph"><h2>From the old site (systeme.io)</h2><small>{rows.length} affiliates · {inr(rows.reduce((a, r) => a + r.commission, 0))} commission earned there</small></div>
+    <table className="table"><thead><tr><th>Affiliate</th><th>Sales there</th><th>Commission there</th><th>Here</th><th /></tr></thead><tbody>
+      {rows.map((r) => <tr key={r.email}><td><b>{r.name}</b><div className="dim" style={{ fontSize: 12 }}>{r.email}</div></td><td>{inr(r.sales_amount)}</td><td><b>{inr(r.commission)}</b></td>
+        <td><span className={`badge ${joined.has(r.email) ? 'ok' : 'warn'}`}>{joined.has(r.email) ? 'Applied' : 'Not applied yet'}</span></td>
+        <td style={{ textAlign: 'right' }}>{r.phone && !joined.has(r.email) && <a className="link" target="_blank" rel="noopener" href={`https://wa.me/${r.phone.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${invite(r.name)}`}>Invite on WhatsApp</a>}</td></tr>)}
+    </tbody></table>
+    <p className="dim" style={{ fontSize: 13, marginTop: 10 }}>When they are approved here, their old commission is added to their leaderboard total.</p>
+  </div>
 }

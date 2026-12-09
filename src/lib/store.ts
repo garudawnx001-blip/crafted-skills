@@ -7,6 +7,7 @@ import { BUNDLES, bundleBySlug, type Bundle } from '../data/site'
 export type Role = 'learner' | 'affiliate' | 'admin'
 export type User = {
   id: string; name: string; email: string; phone: string; roles: Role[]
+  legacy?: boolean // bought on systeme.io, has not signed up here yet
   refCode: string; referredBy?: string; createdAt: number
   salt: string; hash: string
   payout?: { upi?: string; holder?: string; bank?: string; ifsc?: string; account?: string }
@@ -321,7 +322,7 @@ async function refresh() {
   if (!me) { db = { ...empty }; session = null; return done() }
   const isTeam = !!me.is_team
   const all = <T,>(q: PromiseLike<{ data: T[] | null }>) => q.then((r) => r.data || [])
-  const [profiles, affs, kycs, orders, payouts, coupons, clicks, messages, progress] = await Promise.all([
+  const [profiles, affs, kycs, orders, payouts, coupons, clicks, messages, progress, oldBuys] = await Promise.all([
     isTeam ? all(sb.from('profiles').select('*').order('created_at')) : Promise.resolve([me]),
     all(sb.from('affiliates').select('*')),
     isTeam ? all(sb.from('affiliate_kyc').select('*')) : Promise.resolve([]),
@@ -331,6 +332,7 @@ async function refresh() {
     isTeam ? all(sb.from('clicks').select('slug, path, at').order('at', { ascending: false }).limit(20000)) : Promise.resolve([]),
     isTeam ? all(sb.from('messages').select('*').order('at')) : Promise.resolve([]),
     all(sb.from('progress').select('*').eq('user_id', uid)),
+    isTeam ? all(sb.from('legacy_access').select('*').is('claimed_by', null)) : Promise.resolve([]),
   ])
   // private ID documents: short-lived links, only the team can create them
   const signed = new Map<string, string>()
@@ -370,6 +372,14 @@ async function refresh() {
     coupons: coupons.map((c: Record<string, never>) => ({ code: c.code, kind: c.kind, value: c.value, active: c.active, at: Date.parse(c.created_at) })),
     clicks: clicks.map((c: { slug: string; path: string; at: string }) => ({ code: c.slug, path: c.path, at: Date.parse(c.at) })),
     messages: messages.map((m: Record<string, never>) => ({ name: m.name, email: m.email, subject: m.subject || '', message: m.message, at: Date.parse(m.at) })) }
+
+  // Old systeme.io buyers who have not signed up here yet: counted in the team's numbers
+  for (const l of oldBuys as { email: string; bundle: string; amount: number; paid_at: string; name: string | null; phone: string | null }[]) {
+    const id = 'old:' + l.email
+    if (!next.users.some((u) => u.id === id)) next.users.push({ id, name: l.name || l.email.split('@')[0], email: l.email, phone: l.phone || '', roles: ['learner'], refCode: '', createdAt: Date.parse(l.paid_at), salt: '', hash: '', legacy: true })
+    next.orders.push({ id: 'systeme.io', userId: id, bundle: l.bundle, amount: l.amount, method: 'systeme.io', status: 'paid', createdAt: Date.parse(l.paid_at), paymentId: '' })
+  }
+  next.orders.sort((a, b) => a.createdAt - b.createdAt)
 
   // Approved affiliates (not the team) see their own sales through safe server functions
   const mySlug = myAff?.status === 'approved' ? myAff.slug : null
