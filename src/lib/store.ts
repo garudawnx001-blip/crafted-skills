@@ -484,6 +484,12 @@ if (REMOTE) {
       for (const b of BUNDLES) { const cs = data.filter((c) => c.bundle === b.slug); if (cs.length) b.courses = cs.map((c) => ({ name: c.name, status: c.status === 'live' ? 'Available now' : 'Coming Soon' })) }
       version++; subs.forEach((f) => f())
     })
+    const hs = sessionStorage.getItem('cs_hash_session')
+    if (hs) {
+      sessionStorage.removeItem('cs_hash_session')
+      const q = new URLSearchParams(hs), at = q.get('access_token'), rt = q.get('refresh_token')
+      if (at && rt) { await sb.auth.setSession({ access_token: at, refresh_token: rt }).catch(() => undefined); if (q.get('type') === 'recovery') recovery = true }
+    }
     sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') recovery = true; if (ev !== 'INITIAL_SESSION') setTimeout(() => void refresh(), 0) })
     await refresh().catch((e) => { console.error(e); done() })
   })()
