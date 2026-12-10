@@ -408,11 +408,15 @@ function Applicant({ id }: { id: string }) {
 }
 function PayoutDesk() {
   const { db } = useStore(); const [utr, setUtr] = useState<Record<string, string>>({}); const [toast, setToast] = useState('')
-  const rows = leaderboard().map((r) => ({ ...r, s: affiliateStats(r.code), u: db.users.find((x) => x.id === r.id)! })).filter((r) => r.s.due > 0)
+  // old systeme.io affiliates appear on the leaderboard before they sign up; they are paid once they join with the same email
+  const old = leaderboard().filter((r) => r.code.startsWith('old-') && r.earned > 0)
+  const rows = leaderboard().map((r) => ({ ...r, s: affiliateStats(r.code), u: db.users.find((x) => x.refCode === r.code) }))
+    .filter((r): r is typeof r & { u: User } => !!r.u?.aff && r.s.due > 0)
   const total = rows.reduce((a, r) => a + r.s.due, 0)
   const hold = leaderboard().reduce((a, r) => a + affiliateStats(r.code).hold, 0)
   return <><Top title="Payouts" sub={`Every 15 days: transfer from the bank or UPI app, then record it here with the reference number. Minimum payout ₹${MIN_PAYOUT}; smaller amounts wait for the next cycle.`} />
     <div className="kpis" style={{ marginBottom: 18 }}><Kpi l="To pay now" v={inr(total)} e={`${rows.length} affiliate${rows.length === 1 ? '' : 's'}`} /><Kpi l="In refund window" v={inr(hold)} e="Payable after 24 hours" /><Kpi l="Paid so far" v={inr(db.payouts.reduce((a, p) => a + p.amount, 0))} e={`${db.payouts.length} transfers`} /></div>
+    {old.length > 0 && <div className="alert info" style={{ marginBottom: 18 }}><b>{inr(old.reduce((a, r) => a + r.earned, 0))} is owed to {old.length} affiliate{old.length === 1 ? '' : 's'} from the old site</b> ({old.map((r) => r.name).join(', ')}). It moves here for payment as soon as each of them signs up with the same email and is approved.</div>}
     <div className="panel tscroll" style={{ marginBottom: 18 }}>{rows.length ? <table className="table paytbl"><thead><tr><th>Affiliate</th><th>Pay to</th><th>Amount</th><th>Reference (UTR)</th><th /></tr></thead><tbody>
       {rows.map((r) => { const b = r.u.aff!.bank; return <tr key={r.id}><td><b>{r.name}</b><div className="dim" style={{ fontSize: 12 }}>{r.s.sales.filter((o) => !o.payoutId).length} unpaid sales{r.u.aff!.status === 'blocked' ? ' · paused' : ''}</div></td>
         <td style={{ fontSize: 13 }}>{b.upi}<div className="dim">{b.holder} · {b.account} · {b.ifsc}</div></td><td><b>{inr(r.s.due)}</b></td>

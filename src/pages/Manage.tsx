@@ -68,6 +68,8 @@ export function BusinessOverview() {
   const affs = db.users.filter((u) => u.aff?.status === 'approved'), pending = db.users.filter((u) => u.aff?.status === 'pending')
   const lb = leaderboard()
   const comm = lb.map((r) => affiliateStats(r.code)), due = comm.reduce((a, s) => a + s.due, 0), hold = comm.reduce((a, s) => a + s.hold, 0)
+  // commission earned on the old site by affiliates who have not signed up here yet (owed, paid once they join)
+  const oldOwed = lb.filter((r) => r.code.startsWith('old-')).reduce((a, r) => a + r.earned, 0)
   const refunds = db.orders.filter((o) => o.status === 'refund-requested')
   const visits = db.clicks.filter((c) => c.at >= Date.now() - range * DAY).length, viaLink = cur.filter((o) => o.refCode).length
   const byBundle = BUNDLES.map((b) => ({ l: b.name, v: sum(cur.filter((o) => o.bundle === b.slug)), s: `· ${cur.filter((o) => o.bundle === b.slug).length} sold` })).sort((a, b) => b.v - a.v)
@@ -94,7 +96,7 @@ export function BusinessOverview() {
       <Stat l="All-time revenue" v={inr(sum(paid))} e={`${paid.length} orders · avg ${inr(paid.length ? sum(paid) / paid.length : 0)}`} />
       <Stat l="Students" v={students} e={`${newSignups} new sign-ups in ${range} days`} />
       <Stat l="Affiliates" v={affs.length} e={<Link className="link" to="/manage/affiliates">{pending.length} waiting for approval</Link>} />
-      <Stat l="Commission to pay" v={inr(due)} e={hold ? `${inr(hold)} still in 24-h refund window` : 'Paid every 15 days'} tone={due ? 'warn' : undefined} />
+      <Stat l="Commission to pay" v={inr(due)} e={oldOwed ? `+ ${inr(oldOwed)} owed to old-site affiliates once they sign up` : hold ? `${inr(hold)} still in 24-h refund window` : 'Paid every 15 days'} tone={due ? 'warn' : undefined} />
       <Stat l="Link visits" v={visits} e={`${viaLink} sales from links · ${visits ? Math.round((viaLink / visits) * 100) : 0}% conversion`} />
       <Stat l="Refund requests" v={refunds.length} e={<Link className="link" to="/manage/orders">Review</Link>} tone={refunds.length ? 'warn' : undefined} />
     </div>
@@ -107,7 +109,7 @@ export function BusinessOverview() {
       <div className="panel"><div className="ph"><h2>Top affiliates</h2><Link className="link" to="/manage/leaderboard">Leaderboard</Link></div>
         <HBars rows={lb.slice(0, 6).map((r) => ({ l: r.name, v: r.earned, s: `· ${r.sales} sales` }))} money /></div>
       <div className="panel"><div className="ph"><h2>Commission</h2><Link className="link" to="/manage/payouts">Payouts</Link></div>
-        <HBars rows={[{ l: 'Earned by affiliates (all time)', v: comm.reduce((a, s) => a + s.earned, 0) }, { l: 'Paid out', v: comm.reduce((a, s) => a + s.paid, 0) }, { l: 'Ready to pay', v: due }, { l: 'In refund window', v: hold }]} money /></div>
+        <HBars rows={[{ l: 'Earned by affiliates (all time)', v: comm.reduce((a, s) => a + s.earned, 0) + oldOwed }, { l: 'Paid out', v: comm.reduce((a, s) => a + s.paid, 0) }, { l: 'Ready to pay', v: due }, { l: 'In refund window', v: hold }, { l: 'Owed to old-site affiliates (not signed up yet)', v: oldOwed }]} money /></div>
     </div>
   </>
 }
@@ -295,7 +297,7 @@ export function Students() {
   const rows = useMemo(() => {
     const owned = new Map<string, Order[]>()
     db.orders.filter((o) => o.status === 'paid' || o.status === 'refund-requested').forEach((o) => owned.set(o.userId, [...(owned.get(o.userId) || []), o]))
-    const live = db.users.filter((u) => !u.id.startsWith('buyer-')).map((u) => ({ key: u.id, name: u.name, email: u.email, phone: u.phone, bundles: (owned.get(u.id) || []).map((o) => bundleName(o.bundle)), spent: (owned.get(u.id) || []).reduce((s, o) => s + o.amount, 0), joined: u.legacy ? 0 : u.createdAt, status: u.legacy ? 'From systeme.io · not logged in yet' : u.aff?.status === 'approved' ? 'Affiliate' : (owned.get(u.id) || []).length ? 'Student' : 'Signed up' }))
+    const live = db.users.filter((u) => !u.id.startsWith('buyer-') && !u.roles.includes('admin')).map((u) => ({ key: u.id, name: u.name, email: u.email, phone: u.phone, bundles: (owned.get(u.id) || []).map((o) => bundleName(o.bundle)), spent: (owned.get(u.id) || []).reduce((s, o) => s + o.amount, 0), joined: u.legacy ? 0 : u.createdAt, status: u.legacy ? 'From systeme.io · not logged in yet' : u.aff?.status === 'approved' ? 'Affiliate' : (owned.get(u.id) || []).length ? 'Student' : 'Signed up' }))
     return live.filter((r) => !q || `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(q.toLowerCase()))
   }, [db, q])
   return <>
