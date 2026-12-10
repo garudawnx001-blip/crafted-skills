@@ -72,7 +72,7 @@ export const BUNDLES: Bundle[] = [
 ]
 
 export const bundleBySlug = (s: string) => BUNDLES.find((b) => b.slug === s)
-export const inr = (n: number) => '₹' + n.toLocaleString('en-IN')
+export const inr = (n: number) => '₹' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 
 export const ALL_SKILLS = BUNDLES.flatMap((b) => b.courses.map((x) => x.name))
 

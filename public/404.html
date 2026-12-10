@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crafted Skills</title>
+<meta name="robots" content="noindex">
+<script>
+  // Affiliate name links (craftedskills.in/r/<name>) and any other deep link open inside the site.
+  // The site uses #/ addresses, so /r/priya becomes /#/r/priya. Works at the domain root and under /crafted-skills/(preview/).
+  (function () {
+    var p = location.pathname, base = '/', m = p.match(/^\/crafted-skills(\/preview)?\//)
+    if (m) base = m[0]
+    var rest = p.slice(base.length).replace(/\/+$/, '')
+    location.replace(base + (rest ? '#/' + rest : '') + location.search + location.hash)
+  })()
+</script>
+</head>
+<body></body>
+</html>

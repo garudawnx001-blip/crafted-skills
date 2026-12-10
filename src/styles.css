@@ -369,6 +369,7 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .auth-art:before{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 30% 30%,rgba(179,99,243,.55),transparent 70%);z-index:-1}
 .auth-art .brand b{color:#fff}.auth-art .brand b span{color:#d8b8ff}.auth-art .bm .i{fill:#fff}
 .auth-art .bigm{width:44%;max-width:230px;margin:10px 0 26px}.auth-art .bigm .i{fill:#fff}
+.auth-art .brand svg path,.auth-art .bigm path{fill:#fff}
 .auth-art .q{font-family:var(--display);font-size:clamp(30px,3.2vw,46px);line-height:1.1}
 .auth-art .q span{color:#d8b8ff}
 .auth-art figure{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:16px}

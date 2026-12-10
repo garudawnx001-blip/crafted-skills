@@ -48,6 +48,7 @@ export const ACCOUNTS = import.meta.env.VITE_ACCOUNTS === '1' // accounts + affi
 // With accounts on, everything lives in the Crafted Skills database (Supabase); the old in-browser store is only for local tests
 export const REMOTE = ACCOUNTS && import.meta.env.VITE_LOCAL !== '1'
 export const COMMISSION = 0.6 // direct seller only, no second level
+export const MIN_PAYOUT = 500 // as on systeme.io: smaller amounts wait for the next payout
 export const AFF_MIN_AGE = 15, ADULT_AGE = 18 // 15–17 apply with a parent's Aadhaar
 export const REFUND_MS = 24 * 3600e3 // commission is payable after the 24-hour refund window
 // Preview only: accounts with these emails get the admin panel. In Supabase this is a server-side role.
@@ -176,7 +177,7 @@ export async function submitApplication(a: Omit<Application, 'status' | 'submitt
 }
 const team = () => !!currentUser()?.roles.includes('admin')
 export function decideApplication(userId: string, approve: boolean, reason = '') {
-  if (REMOTE) return void r_rpc('decide_application', { p_user: userId, p_approve: approve, p_reason: reason })
+  if (REMOTE) return r_rpc('decide_application', { p_user: userId, p_approve: approve, p_reason: reason })
   if (!team()) return
   const u = db.users.find((x) => x.id === userId); if (!u?.aff) return
   u.aff.status = approve ? 'approved' : 'rejected'; u.aff.decidedAt = Date.now(); u.aff.reason = approve ? undefined : reason.trim()
@@ -206,7 +207,7 @@ export function placeOrder(slug: string, method: string, couponCode?: string): O
   if (ref) o.commission = Math.round(o.amount * COMMISSION)
   db.orders.push(o); commit(); return o
 }
-export function requestRefund(id: string) { if (REMOTE) return void r_rpc('request_refund', { p_order: id }); const o = db.orders.find((x) => x.id === id); if (o) { o.status = 'refund-requested'; commit() } }
+export function requestRefund(id: string) { if (REMOTE) return r_rpc('request_refund', { p_order: id }); const o = db.orders.find((x) => x.id === id); if (o) { o.status = 'refund-requested'; commit() } }
 export async function saveMessage(m: Omit<Message, 'at'>) {
   const clean = { name: m.name.trim().slice(0, 120), email: m.email.trim().slice(0, 200), subject: (m.subject || '').trim().slice(0, 200), message: m.message.trim().slice(0, 5000) }
   if (REMOTE) { const { error } = await sb!.from('messages').insert(clean); if (error) throw new Error('Your message could not be sent. Please try again or WhatsApp us.'); return }
@@ -239,11 +240,12 @@ export function monthly(code?: string, n = 6) {
   })
 }
 // The team releases payouts by hand (bank / UPI transfer), then records them here
-export function markPaid(code: string, utr: string) {
-  if (REMOTE) return void r_rpc('mark_paid', { p_slug: code, p_utr: utr })
+export async function markPaid(code: string, utr: string) {
+  if (REMOTE) { await r_rpc('mark_paid', { p_slug: code, p_utr: utr }); return }
   if (!team()) return
   const u = affBySlug(code); const due = db.orders.filter((o) => o.refCode === code && o.status === 'paid' && !o.payoutId && o.commission && Date.now() - o.createdAt >= REFUND_MS)
   if (!u || !due.length) return
+  if (due.reduce((t, o) => t + (o.commission || 0), 0) < MIN_PAYOUT) throw new Error(`Minimum payout is ₹${MIN_PAYOUT}.`)
   const p: Payout = { id: rid('po'), code, amount: due.reduce((s, o) => s + (o.commission || 0), 0), orderIds: due.map((o) => o.id), at: Date.now(), utr: utr.trim(), to: u.aff!.bank.upi || `A/c …${u.aff!.bank.account.slice(-4)}` }
   due.forEach((o) => { o.payoutId = p.id }); db.payouts.push(p); commit()
 }
@@ -262,7 +264,7 @@ export function saveCoupon(c: Omit<Coupon, 'at' | 'active'>) {
 export function toggleCoupon(code: string) { const c = db.coupons.find((x) => x.code === code); if (c && team()) { c.active = !c.active; commit(); if (REMOTE) void call(sb!.from('coupons').update({ active: c.active }).eq('code', code), true) } }
 export const couponUses = (code: string) => db.orders.filter((o) => o.coupon === code && o.status !== 'refunded').length
 export function setBlocked(userId: string, block: boolean) {
-  if (REMOTE) return void r_rpc('set_blocked', { p_user: userId, p_block: block })
+  if (REMOTE) return r_rpc('set_blocked', { p_user: userId, p_block: block })
   if (!team()) return; const u = db.users.find((x) => x.id === userId); if (!u?.aff) return
   u.aff.status = block ? 'blocked' : 'approved'; u.aff.decidedAt = Date.now()
   u.roles = block ? u.roles.filter((r) => r !== 'affiliate') : [...new Set([...u.roles, 'affiliate' as Role])]; commit()
@@ -345,7 +347,7 @@ async function refresh() {
     isTeam ? all(sb.from('clicks').select('slug, path, at').order('at', { ascending: false }).limit(20000)) : Promise.resolve([]),
     isTeam ? all(sb.from('messages').select('*').order('at')) : Promise.resolve([]),
     all(sb.from('progress').select('*').eq('user_id', uid)),
-    isTeam ? all(sb.from('legacy_access').select('*').is('claimed_by', null)) : Promise.resolve([]),
+    isTeam ? all(sb.from('legacy_access').select('*').is('claimed_by', null).eq('amount', 0)) : Promise.resolve([]), // paid old sales are in orders
   ])
   // private ID documents: short-lived links, only the team can create them
   const signed = new Map<string, string>()
@@ -377,16 +379,22 @@ async function refresh() {
     }
     return u
   })
-  const mapOrder = (o: Record<string, never>): Order => ({ id: o.id, userId: o.user_id, bundle: o.bundle, amount: o.amount, method: o.method || '', refCode: o.ref_slug || undefined,
-    status: oStatus(o.status), createdAt: Date.parse(o.paid_at || o.created_at), paymentId: o.razorpay_payment_id || '', commission: o.commission ?? undefined,
+  const mapOrder = (o: Record<string, never>): Order => ({ id: o.id, userId: o.user_id || 'old:' + (o.legacy_email || o.id), bundle: o.bundle, amount: o.amount, method: o.method || '', refCode: o.ref_slug || undefined,
+    status: oStatus(o.status), createdAt: Date.parse(o.paid_at || o.created_at), paymentId: o.razorpay_payment_id || '', commission: o.commission == null ? undefined : Number(o.commission),
     payoutId: o.payout_id || undefined, coupon: o.coupon || undefined, listPrice: o.list_price })
   const next: DB = { ...empty, users, orders: orders.map(mapOrder), courses: db.courses,
-    payouts: payouts.map((p: Record<string, never>) => ({ id: p.id, code: slugById.get(p.affiliate) || '', amount: p.amount, orderIds: [], at: Date.parse(p.at), utr: p.utr, to: p.paid_to })),
+    payouts: payouts.map((p: Record<string, never>) => ({ id: p.id, code: slugById.get(p.affiliate) || '', amount: Number(p.amount), orderIds: [], at: Date.parse(p.at), utr: p.utr, to: p.paid_to })),
     coupons: coupons.map((c: Record<string, never>) => ({ code: c.code, kind: c.kind, value: c.value, active: c.active, at: Date.parse(c.created_at) })),
     clicks: clicks.map((c: { slug: string; path: string; at: string }) => ({ code: c.slug, path: c.path, at: Date.parse(c.at) })),
     messages: messages.map((m: Record<string, never>) => ({ name: m.name, email: m.email, subject: m.subject || '', message: m.message, at: Date.parse(m.at) })) }
 
   // Old systeme.io buyers who have not signed up here yet: counted in the team's numbers
+  // Old systeme.io sales whose buyer has not signed up here yet
+  for (const o of orders as { user_id: string | null; legacy_email: string | null; legacy_name: string | null; legacy_phone: string | null; paid_at: string; id: string }[]) {
+    if (o.user_id) continue
+    const id = 'old:' + (o.legacy_email || o.id)
+    if (!next.users.some((u) => u.id === id)) next.users.push({ id, name: o.legacy_name || (o.legacy_email || '').split('@')[0] || 'Old buyer', email: o.legacy_email || '', phone: o.legacy_phone || '', roles: ['learner'], refCode: '', createdAt: Date.parse(o.paid_at), salt: '', hash: '', legacy: true })
+  }
   for (const l of oldBuys as { email: string; bundle: string; amount: number; paid_at: string; name: string | null; phone: string | null }[]) {
     const id = 'old:' + l.email
     if (!next.users.some((u) => u.id === id)) next.users.push({ id, name: l.name || l.email.split('@')[0], email: l.email, phone: l.phone || '', roles: ['learner'], refCode: '', createdAt: Date.parse(l.paid_at), salt: '', hash: '', legacy: true })
@@ -400,7 +408,7 @@ async function refresh() {
     const [{ data: sales }, { data: nums }] = await Promise.all([sb.rpc('my_sales'), sb.rpc('affiliate_numbers', { p_slug: mySlug })])
     for (const x of (sales || []) as { id: string; at: string; buyer: string; bundle: string; commission: number; paid: boolean }[]) {
       next.users.push({ id: 'buyer-' + x.id, name: x.buyer, email: '', phone: '', roles: ['learner'], refCode: '', createdAt: 0, salt: '', hash: '' })
-      next.orders.push({ id: x.id, userId: 'buyer-' + x.id, bundle: x.bundle, amount: 0, method: '', refCode: mySlug, status: 'paid', createdAt: Date.parse(x.at), paymentId: '', commission: x.commission, payoutId: x.paid ? 'paid' : undefined })
+      next.orders.push({ id: x.id, userId: 'buyer-' + x.id, bundle: x.bundle, amount: 0, method: '', refCode: mySlug, status: 'paid', createdAt: Date.parse(x.at), paymentId: '', commission: Number(x.commission), payoutId: x.paid ? 'paid' : undefined })
     }
     const n = Number(nums?.[0]?.clicks || 0)
     next.clicks = Array.from({ length: n }, () => ({ code: mySlug, at: 0, path: '' }))

@@ -9,6 +9,7 @@ import { Count } from '../components/motion'
 import {
   COMMISSION, REMOTE, affiliateStats, couponLabel, couponUses, saveCoupon, setBlocked, toggleCoupon, changePassword, decideApplication, deleteCourse, getProduct, leaderboard, logOut, markPaid, mask, monthly, requestRefund, resolveRefund,
   saveCourse, setCourseStatus, startCourse, completeCourse, saveNote, updateProfile, useStore, type SellerCourse, type User,
+  MIN_PAYOUT,
 } from '../lib/store'
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -180,7 +181,7 @@ function Purchases({ u }: { u: User }) {
       {[...orders].reverse().map((x) => <tr key={x.id}><td><b>{x.id}</b></td><td>{getProduct(x.bundle)?.name}</td><td>{fmtDate(x.createdAt)}</td><td><b>{inr(x.amount)}</b></td>
         <td><span className={`badge ${x.status === 'paid' ? 'ok' : 'warn'}`}>{x.status === 'paid' ? 'Paid' : x.status === 'refunded' ? 'Refunded' : 'Refund requested'}</span></td>
         <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}><button className="link" onClick={() => setRec(x.id)}>Receipt</button>
-          {x.status === 'paid' && within24(x.createdAt) && <button className="link" style={{ marginLeft: 14 }} onClick={() => { requestRefund(x.id); setToast('Refund request sent to Crafted Skills') }}>Request refund</button>}</td></tr>)}
+          {x.status === 'paid' && within24(x.createdAt) && <button className="link" style={{ marginLeft: 14 }} onClick={async () => { try { await requestRefund(x.id); setToast('Refund request sent to Crafted Skills') } catch (e) { setToast((e as Error).message) } }}>Request refund</button>}</td></tr>)}
     </tbody></table></div> : <div className="panel"><Empty icon="receipt" title="No purchases yet" text="Your receipts will appear here."><Link to="/courses" className="btn btn-p">Explore Our Courses</Link></Empty></div>}
     {o && <div className="pay-veil" onClick={(e) => e.target === e.currentTarget && setRec(null)}><div className="pay" style={{ padding: 28 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}><Mark className="bm" /><div><b style={{ fontSize: 18 }}>Crafted Skills</b><div style={{ color: '#6b5e86', fontSize: 13 }}>Payment receipt · test mode</div></div></div>
@@ -265,7 +266,7 @@ function Partner({ u }: { u: User }) {
   return <>
     <Top title={`Hi ${(u.aff?.fullName || u.name).split(' ')[0]}`} sub={<>Your link <b style={{ color: 'var(--indigo)' }}>{affLink(u.refCode).replace(/^https?:\/\//, '')}</b></>} right={<Link to="/partner/links" className="btn btn-p btn-sm">My links</Link>} />
     <div className="kpis" style={{ marginBottom: 18 }}>
-      <Kpi l="Commission earned" v={inr(s.earned)} e={`${Math.round(COMMISSION * 100)}% of every sale`} /><Kpi l="Paid to you" v={inr(s.paid)} e="Paid every 15 days" /><Kpi l="To be paid" v={inr(s.due + s.hold)} e={s.hold ? `${inr(s.hold)} in 24-hour refund window` : undefined} />
+      <Kpi l="Commission earned" v={inr(s.earned)} e={`${Math.round(COMMISSION * 100)}% of every sale`} /><Kpi l="Paid to you" v={inr(s.paid)} e={`Paid every 15 days · min ₹${MIN_PAYOUT}`} /><Kpi l="To be paid" v={inr(s.due + s.hold)} e={s.hold ? `${inr(s.hold)} in 24-hour refund window` : undefined} />
       <Kpi l="Sales" v={s.sales.length} e={`${s.clicks.length} link visits${rank ? ` · rank #${rank}` : ''}`} />
     </div>
     <div className="g2" style={{ gap: 18 }}>
@@ -374,7 +375,7 @@ function Applicants() {
     <div className="seg" role="tablist" style={{ gridTemplateColumns: 'repeat(4,1fr)', maxWidth: 620, marginBottom: 16 }}>{(['pending', 'approved', 'rejected', 'blocked'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{stA[t][0]} ({all.filter((u) => u.aff!.status === t).length})</button>)}</div>
     <div className="panel tscroll">{list.length ? <table className="table"><thead><tr><th>Affiliate</th><th>Age · City</th><th>Applied</th>{tab === 'approved' && <><th>Sales</th><th>Earned</th><th>To pay</th></>}<th /></tr></thead><tbody>
       {list.map((u) => { const a = u.aff!; const s = affiliateStats(u.refCode); return <tr key={u.id}>
-        <td><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><img className="av" src={a.photo} alt="" style={{ width: 38, height: 38 }} /><div><b>{a.fullName}</b><div className="dim" style={{ fontSize: 12 }}>{a.phone}{tab === 'approved' && ` · /r/${u.refCode}`}</div></div></div></td>
+        <td><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><img className="av" src={a.photo} alt="" style={{ width: 38, height: 38 }} /><div><Link to={`/manage/affiliates/${u.id}`} style={{ color: 'inherit' }}><b>{a.fullName}</b></Link><div className="dim" style={{ fontSize: 12 }}>{a.phone}{tab === 'approved' && ` · /r/${u.refCode}`}</div></div></div></td>
         <td>{a.age}{a.guardian && <span className="badge warn" style={{ marginLeft: 6 }}>under 18</span>} · {a.city}</td><td>{fmtDate(a.submittedAt)}</td>
         {tab === 'approved' && <><td>{s.sales.length}</td><td><b>{inr(s.earned)}</b></td><td>{inr(s.due)}</td></>}
         <td style={{ textAlign: 'right' }}><Link className="link" to={`/manage/affiliates/${u.id}`}>{tab === 'pending' ? 'Review' : 'Open'}</Link></td></tr> })}
@@ -394,13 +395,13 @@ function Applicant({ id }: { id: string }) {
           {a.status === 'approved' && <><dt>Link</dt><dd>{affLink(u.refCode)}</dd></>}{a.reason && <><dt>Reason</dt><dd>{a.reason}</dd></>}</dl></div>
       <div className="panel"><h2>{a.idType}</h2><div className="kyc"><DocView d={a.idFront} label="Front" /><DocView d={a.idBack} label="Back" /></div>
         {a.status === 'pending' && <div className="form" style={{ marginTop: 16 }}>
-          <button className="btn btn-p" onClick={() => { decideApplication(u.id, true); setToast('Approved. Their link is live.') }}><Icon n="check" s={16} />Approve affiliate</button>
+          <button className="btn btn-p" onClick={async () => { try { await decideApplication(u.id, true); setToast('Approved. Their link is live.') } catch (e) { setToast((e as Error).message) } }}><Icon n="check" s={16} />Approve affiliate</button>
           <div className="field"><label htmlFor="rr">Reason if not approving (the applicant sees this)</label><input id="rr" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. ID photo is blurred, please upload again" /></div>
-          <button className="btn btn-g" disabled={!reason.trim()} onClick={() => { decideApplication(u.id, false, reason); setToast('Marked as not approved') }}>Do not approve</button></div>}
+          <button className="btn btn-g" disabled={!reason.trim()} onClick={async () => { try { await decideApplication(u.id, false, reason); setToast('Marked as not approved') } catch (e) { setToast((e as Error).message) } }}>Do not approve</button></div>}
         {a.status === 'approved' && <><div className="kpis" style={{ gridTemplateColumns: '1fr 1fr', margin: '16px 0' }}><Kpi l="Sales" v={s.sales.length} e={`${s.clicks.length} link visits`} /><Kpi l="Earned" v={inr(s.earned)} e={`${inr(s.due)} to pay`} /></div>
           <MonthChart data={monthly(u.refCode)} />
-          <button className="btn btn-g btn-sm" style={{ marginTop: 14 }} onClick={() => { setBlocked(u.id, true); setToast('Affiliate paused. Their link has stopped working.') }}>Pause this affiliate</button></>}
-        {a.status === 'blocked' && <><p className="dim" style={{ marginTop: 12 }}>Paused: their link does not work and they do not appear on the leaderboard.</p><button className="btn btn-p btn-sm" style={{ marginTop: 10 }} onClick={() => { setBlocked(u.id, false); setToast('Affiliate active again') }}>Make active again</button></>}
+          <button className="btn btn-g btn-sm" style={{ marginTop: 14 }} onClick={async () => { try { await setBlocked(u.id, true); setToast('Affiliate paused. Their link has stopped working.') } catch (e) { setToast((e as Error).message) } }}>Pause this affiliate</button></>}
+        {a.status === 'blocked' && <><p className="dim" style={{ marginTop: 12 }}>Paused: their link does not work and they do not appear on the leaderboard.</p><button className="btn btn-p btn-sm" style={{ marginTop: 10 }} onClick={async () => { try { await setBlocked(u.id, false); setToast('Affiliate active again') } catch (e) { setToast((e as Error).message) } }}>Make active again</button></>}
         {a.status === 'rejected' && <p className="dim" style={{ marginTop: 12 }}>The applicant can correct the form and send it again.</p>}
       </div>
     </div>{toast && <Toast msg={toast} onDone={() => setToast('')} />}</>
@@ -410,13 +411,13 @@ function PayoutDesk() {
   const rows = leaderboard().map((r) => ({ ...r, s: affiliateStats(r.code), u: db.users.find((x) => x.id === r.id)! })).filter((r) => r.s.due > 0)
   const total = rows.reduce((a, r) => a + r.s.due, 0)
   const hold = leaderboard().reduce((a, r) => a + affiliateStats(r.code).hold, 0)
-  return <><Top title="Payouts" sub="Every 15 days: transfer from the bank or UPI app, then record it here with the reference number." />
+  return <><Top title="Payouts" sub={`Every 15 days: transfer from the bank or UPI app, then record it here with the reference number. Minimum payout ₹${MIN_PAYOUT}; smaller amounts wait for the next cycle.`} />
     <div className="kpis" style={{ marginBottom: 18 }}><Kpi l="To pay now" v={inr(total)} e={`${rows.length} affiliate${rows.length === 1 ? '' : 's'}`} /><Kpi l="In refund window" v={inr(hold)} e="Payable after 24 hours" /><Kpi l="Paid so far" v={inr(db.payouts.reduce((a, p) => a + p.amount, 0))} e={`${db.payouts.length} transfers`} /></div>
     <div className="panel tscroll" style={{ marginBottom: 18 }}>{rows.length ? <table className="table paytbl"><thead><tr><th>Affiliate</th><th>Pay to</th><th>Amount</th><th>Reference (UTR)</th><th /></tr></thead><tbody>
       {rows.map((r) => { const b = r.u.aff!.bank; return <tr key={r.id}><td><b>{r.name}</b><div className="dim" style={{ fontSize: 12 }}>{r.s.sales.filter((o) => !o.payoutId).length} unpaid sales{r.u.aff!.status === 'blocked' ? ' · paused' : ''}</div></td>
         <td style={{ fontSize: 13 }}>{b.upi}<div className="dim">{b.holder} · {b.account} · {b.ifsc}</div></td><td><b>{inr(r.s.due)}</b></td>
         <td><input className="input" style={{ minWidth: 150 }} placeholder="UTR / UPI ref" value={utr[r.code] || ''} onChange={(e) => setUtr({ ...utr, [r.code]: e.target.value })} aria-label={`Payment reference for ${r.name}`} /></td>
-        <td><button className="btn btn-p btn-sm" disabled={!utr[r.code]?.trim()} onClick={() => { markPaid(r.code, utr[r.code]); setToast(`Marked ${inr(r.s.due)} as paid`) }}>Mark paid</button></td></tr> })}
+        <td><button className="btn btn-p btn-sm" onClick={async () => { try { await markPaid(r.code, utr[r.code]); setToast(`Marked ${inr(r.s.due)} as paid`) } catch (e) { setToast((e as Error).message) } }} disabled={!utr[r.code]?.trim() || r.s.due < MIN_PAYOUT} title={r.s.due < MIN_PAYOUT ? `Minimum payout is ₹${MIN_PAYOUT}` : undefined}>Mark paid</button></td></tr> })}
     </tbody></table> : <Empty icon="wallet" title="Nothing to pay" text="Commission from new sales appears here." />}</div>
     {db.payouts.length > 0 && <div className="panel tscroll"><h2>History</h2><table className="table"><thead><tr><th>Date</th><th>Affiliate</th><th>Amount</th><th>Paid to</th><th>Reference</th></tr></thead><tbody>
       {[...db.payouts].reverse().map((p) => <tr key={p.id}><td>{fmtDate(p.at)}</td><td>{leaderboard().find((r) => r.code === p.code)?.name || p.code}</td><td><b>{inr(p.amount)}</b></td><td>{p.to}</td><td>{p.utr}</td></tr>)}</tbody></table></div>}
