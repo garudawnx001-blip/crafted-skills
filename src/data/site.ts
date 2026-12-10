@@ -72,7 +72,8 @@ export const BUNDLES: Bundle[] = [
 ]
 
 export const bundleBySlug = (s: string) => BUNDLES.find((b) => b.slug === s)
-export const inr = (n: number) => '₹' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+// Rupees with paise when there are any (sums of paise can carry tiny float noise, so round to the paisa first)
+export const inr = (v: number) => { const n = Math.round((Number(v) || 0) * 100) / 100; return '₹' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) }
 
 export const ALL_SKILLS = BUNDLES.flatMap((b) => b.courses.map((x) => x.name))
 

@@ -2,12 +2,11 @@
 // students, leads and systeme.io import. Reads the database directly; row-level security allows the team only.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BUNDLES } from '../data/site'
+import { BUNDLES, inr } from '../data/site'
 import { affiliateStats, leaderboard, refreshAll, useStore, type Order } from '../lib/store'
 import { SB_URL, supabase } from '../lib/pay'
 import { Icon } from '../components/ui'
 
-const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN')
 const DAY = 864e5
 const fmt = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 6e4); return m < 60 ? `${m || 1} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmt(t) }
