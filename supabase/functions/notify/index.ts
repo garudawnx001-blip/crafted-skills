@@ -19,7 +19,9 @@ const page = (title: string, body: string, cta?: [string, string]) => `<!doctype
 ${cta ? `<p style="margin:22px 0 4px"><a href="${cta[1]}" style="background:#4b1f8f;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;display:inline-block;font-weight:700">${esc(cta[0])}</a></p>` : ''}</div>
 <p style="font-size:12px;color:#7a6f8c;margin-top:16px">Crafted Skills · Learn digital skills in Kannada · <a href="${SITE}" style="color:#7a6f8c">${SITE.replace(/^https?:\/\//, '')}</a></p></div></body></html>`
 
-async function once(key: string) { const { error } = await db.from('notifications_sent').insert({ key }); return !error }
+const claimed: string[] = []
+// Claims an email so it is sent only once; if sending then fails, the claim is released so the next event retries it.
+async function once(key: string) { const { error } = await db.from('notifications_sent').insert({ key }); if (!error) claimed.push(key); return !error }
 async function send(to: string | null | undefined, subject: string, html: string) {
   if (!to) return
   await mailer.sendMail({ from: `Crafted Skills <${FROM}>`, to, subject, html })
@@ -109,7 +111,12 @@ Deno.serve(async (req) => {
   try {
     const { kind, id } = await req.json()
     if (typeof kind !== 'string' || id == null) return new Response('bad request', { status: 400 })
-    const r = await handle(kind, String(id))
+    claimed.length = 0
+    let r: string
+    try { r = await handle(kind, String(id)) } catch (e) {
+      if (claimed.length) await db.from('notifications_sent').delete().in('key', claimed)
+      throw e
+    }
     return new Response(JSON.stringify({ r }), { headers: { 'content-type': 'application/json' } })
   } catch (e) {
     console.error('notify failed', e)
