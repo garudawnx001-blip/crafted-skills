@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { Link } from 'react-router-dom'
 import { BUNDLES } from '../data/site'
 import { affiliateStats, leaderboard, refreshAll, useStore, type Order } from '../lib/store'
-import { supabase } from '../lib/pay'
+import { SB_URL, supabase } from '../lib/pay'
 import { Icon } from '../components/ui'
 
 const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN')
@@ -114,12 +114,12 @@ export function BusinessOverview() {
 
 /* ---------- 2. Course catalogue: bundles, prices, courses, lessons, video upload ---------- */
 type CRow = { id: string; bundle: string; name: string; status: 'live' | 'soon'; position: number }
-type LRow = { id: string; bundle: string; course: string; title: string; position: number; video_id: string | null; minutes: number | null; section?: string | null; lesson_media?: { kind: string } | { kind: string }[] | null }
+type LRow = { id: string; bundle: string; course: string; title: string; position: number; minutes: number | null; section?: string | null; lesson_media?: { kind: string } | { kind: string }[] | null }
 const mediaOf = (l: LRow) => { const m = Array.isArray(l.lesson_media) ? l.lesson_media[0] : l.lesson_media; return m?.kind }
 type BRow = { slug: string; name: string; price: number; active: boolean }
 export function Catalog({ slug }: { slug?: string }) {
   const [bundles, setBundles] = useState<BRow[]>([]); const [courses, setCourses] = useState<CRow[]>([]); const [lessons, setLessons] = useState<LRow[]>([])
-  const [msg, setMsg] = useState(''); const [tick, setTick] = useState(0)
+  const [msg, setMsg] = useState(''); const [tick, setTick] = useState(0); const [moving, setMoving] = useState('')
   useEffect(() => { void (async () => {
     const sb = await supabase()
     const [b, c, l] = await Promise.all([sb.from('bundles').select('*').order('price'), sb.from('courses').select('*').order('position'), sb.from('lessons').select('*, lesson_media(kind)').order('position')])
@@ -127,13 +127,17 @@ export function Catalog({ slug }: { slug?: string }) {
   })() }, [tick])
   const reload = () => { setTick((t) => t + 1); void refreshAll() }
   const run = async (p: PromiseLike<{ error: { message: string } | null }>, ok: string) => { const { error } = await p; setMsg(error ? 'Could not save: ' + error.message : ok); reload() }
+  const oldAll = lessons.filter((l) => mediaOf(l) === 'mp4')
   if (!slug) return <>
     <Head title="Courses & bundles" sub="Prices, courses and lesson videos. Changes show on the website straight away." />
     {msg && <div className="alert info" style={{ marginBottom: 14 }}>{msg}</div>}
+    {oldAll.length > 0 && <div className="alert info" style={{ marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      <span>{moving || `${oldAll.length} lesson videos still play from systeme.io. Move them into Crafted Skills' own storage before closing systeme.io.`}</span>
+      <button className="btn btn-p btn-sm" disabled={!!moving} onClick={() => void (async () => { const r = await moveVideos(oldAll, setMoving); setMoving(''); setMsg(r); reload() })()}>{moving ? 'Moving… keep this page open' : 'Move all videos'}</button></div>}
     <div className="catgrid">{bundles.map((b) => { const cs = courses.filter((c) => c.bundle === b.slug), ls = lessons.filter((l) => l.bundle === b.slug)
       const img = BUNDLES.find((x) => x.slug === b.slug)?.image
       return <Link key={b.slug} to={`/manage/courses/${b.slug}`} className="catcard">{img && <img src={img} alt="" loading="lazy" />}<div><h3>{b.name}</h3>
-        <p>{cs.length} courses · {cs.filter((c) => c.status === 'live').length} live · {ls.filter((l) => l.video_id).length} videos</p><b>{inr(b.price)}</b>{!b.active && <span className="badge warn">Hidden</span>}</div></Link> })}</div>
+        <p>{cs.length} courses · {cs.filter((c) => c.status === 'live').length} live · {ls.filter((l) => mediaOf(l)).length} videos</p><b>{inr(b.price)}</b>{!b.active && <span className="badge warn">Hidden</span>}</div></Link> })}</div>
   </>
   const b = bundles.find((x) => x.slug === slug); if (!b) return <p className="dim">Loading…</p>
   const cs = courses.filter((c) => c.bundle === slug)
@@ -151,21 +155,31 @@ export function Catalog({ slug }: { slug?: string }) {
   </>
 }
 function CourseBox({ c, first, last, prevId, nextId, lessons, run, setMsg, reload }: { c: CRow; first: boolean; last: boolean; prevId?: string; nextId?: string; lessons: LRow[]; run: (p: PromiseLike<{ error: { message: string } | null }>, ok: string) => Promise<void>; setMsg: (s: string) => void; reload: () => void }) {
-  const [open, setOpen] = useState(false); const [up, setUp] = useState<{ name: string; pct: number } | null>(null)
+  const [open, setOpen] = useState(false); const [up, setUp] = useState<{ name: string; pct: number } | null>(null); const [moving, setMoving] = useState('')
   const sb = () => supabase()
   const swap = (otherId: string, dir: number) => run((async () => { const s = await sb(); await s.from('courses').update({ position: c.position + dir }).eq('id', c.id); return s.from('courses').update({ position: c.position }).eq('id', otherId) })(), 'Order saved.')
-  const addLesson = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const f = new FormData(e.currentTarget); const title = String(f.get('t') || '').trim(); const file = f.get('f') as File | null; const vid = String(f.get('v') || '').trim(); const minutes = Number(f.get('m')) || null
-    if (!title) return setMsg('Give the lesson a title.')
-    const form = e.currentTarget
-    let video_id: string | null = vid || null
-    if (file && file.size) {
-      try { video_id = await uploadVideo(title, file, (pct) => setUp({ name: file.name, pct })) } catch (x) { setUp(null); return setMsg((x as Error).message) }
-      setUp(null)
-    }
-    await run((async () => (await sb()).from('lessons').insert({ bundle: c.bundle, course: c.name, title, position: lessons.length, video_id, minutes }))(), video_id ? 'Lesson added. VdoCipher takes a few minutes to prepare a new video.' : 'Lesson added without a video (shows as Coming soon).')
-    form.reset()
+  // Upload a video for a lesson (new, or replacing the old one). Big files go up in small pieces and resume after a drop.
+  const attach = async (lessonId: string, file: File) => {
+    try {
+      const minutes = await videoMinutes(file)
+      const path = await uploadVideo(c.bundle, file, (pct) => setUp({ name: file.name, pct }))
+      const s = await sb()
+      const { error } = await s.from('lesson_media').upsert({ lesson_id: lessonId, kind: 'storage', ref: path })
+      if (error) throw new Error('Video uploaded but could not be linked: ' + error.message)
+      if (minutes) await s.from('lessons').update({ minutes }).eq('id', lessonId)
+      setMsg('Video ready. Buyers can watch it now.')
+    } catch (x) { setMsg((x as Error).message) } finally { setUp(null); reload() }
   }
+  const addLesson = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const form = e.currentTarget; const f = new FormData(form); const title = String(f.get('t') || '').trim(); const file = f.get('f') as File | null
+    if (!title) return setMsg('Give the lesson a title.')
+    const { data, error } = await (await sb()).from('lessons').insert({ bundle: c.bundle, course: c.name, title, position: lessons.length }).select('id').single()
+    if (error || !data) return setMsg('Could not save: ' + (error?.message || 'try again'))
+    form.reset()
+    if (file && file.size) await attach(data.id, file); else { setMsg('Lesson added without a video (shows as Coming soon). Use "Add video" on it any time.'); reload() }
+  }
+  const moveOld = async (ls: LRow[]) => { const r = await moveVideos(ls, setMoving); setMoving(''); setMsg(r); reload() }
+  const old = lessons.filter((l) => mediaOf(l) === 'mp4')
   return <div className="panel cbox">
     <div className="cb-h">
       <button className="cb-t" onClick={() => setOpen(!open)} aria-expanded={open}><Icon n="play" s={16} /><b>{c.name}</b><small>{lessons.length} lesson{lessons.length === 1 ? "" : "s"}</small></button>
@@ -178,36 +192,73 @@ function CourseBox({ c, first, last, prevId, nextId, lessons, run, setMsg, reloa
       </div>
     </div>
     {open && <div className="cb-b">
-      {lessons.length ? <ol className="llist">{lessons.map((l, i) => <li key={l.id} className="lrow2"><span>{i + 1}</span><b>{l.title}{l.section && <div className="dim" style={{ fontSize: 12, fontWeight: 500 }}>{l.section}</div>}</b><small>{l.video_id ? `Video ✓${l.minutes ? ` · ${l.minutes} min` : ''}` : mediaOf(l) === 'youtube' ? 'YouTube video ✓' : mediaOf(l) ? 'Video ✓ · from old site' : 'No video yet'}</small>
-        <button className="iconbtn" aria-label="Delete lesson" onClick={() => { if (confirm(`Delete lesson "${l.title}"?`)) void run((async () => (await sb()).from('lessons').delete().eq('id', l.id))(), 'Lesson deleted.') }}>🗑</button></li>)}</ol>
+      {old.length > 0 && <div className="alert info" style={{ marginBottom: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <span>{moving || `${old.length} video${old.length === 1 ? ' still plays' : 's still play'} from systeme.io.`}</span>
+        <button className="btn btn-p btn-sm" disabled={!!moving || !!up} onClick={() => void moveOld(old)}>{moving ? 'Moving…' : 'Move them here'}</button></div>}
+      {lessons.length ? <ol className="llist">{lessons.map((l, i) => { const k = mediaOf(l); return <li key={l.id} className="lrow2"><span>{i + 1}</span><b>{l.title}{l.section && <div className="dim" style={{ fontSize: 12, fontWeight: 500 }}>{l.section}</div>}</b>
+        <small>{k === 'storage' ? `Video ✓${l.minutes ? ` · ${l.minutes} min` : ''}` : k === 'youtube' ? 'YouTube video ✓' : k === 'mp4' ? 'Video ✓ · on systeme.io' : 'No video yet'}</small>
+        <label className="iconbtn" title={k ? 'Replace video' : 'Add video'} aria-label={k ? `Replace video of ${l.title}` : `Add video to ${l.title}`} style={{ cursor: up ? 'default' : 'pointer' }}>⬆<input type="file" accept="video/*" hidden disabled={!!up} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void attach(l.id, f) }} /></label>
+        <button className="iconbtn" aria-label="Delete lesson" onClick={() => { if (confirm(`Delete lesson "${l.title}"?`)) void run((async () => (await sb()).from('lessons').delete().eq('id', l.id))(), 'Lesson deleted.') }}>🗑</button></li> })}</ol>
         : <p className="dim">No lessons yet.</p>}
       <form className="lform" onSubmit={addLesson}>
         <input name="t" className="input" placeholder="Lesson title" />
-        <input name="m" className="input" inputMode="numeric" placeholder="Minutes" style={{ maxWidth: 110 }} />
-        <label className="filebtn"><Icon n="upload" s={16} /><span>Upload video</span><input name="f" type="file" accept="video/*" /></label>
-        <input name="v" className="input" placeholder="or VdoCipher video ID" style={{ maxWidth: 220 }} />
+        <label className="filebtn"><Icon n="upload" s={16} /><span>Choose video</span><input name="f" type="file" accept="video/*" /></label>
         <button className="btn btn-p btn-sm" disabled={!!up}>{up ? `Uploading ${up.pct}%` : 'Add lesson'}</button>
       </form>
-      {up && <div className="prog" style={{ marginTop: 8 }}><i style={{ width: up.pct + '%' }} /></div>}
+      {up && <><div className="prog" style={{ marginTop: 8 }}><i style={{ width: up.pct + '%' }} /></div><p className="dim" style={{ fontSize: 12, marginTop: 6 }}>Uploading {up.name}. Keep this page open; if the internet drops, it carries on from where it stopped.</p></>}
     </div>}
-    {false && reload}
   </div>
 }
-async function uploadVideo(title: string, file: File, onPct: (n: number) => void): Promise<string> {
-  const sb = await supabase()
-  const { data, error } = await sb.functions.invoke('video-upload', { body: { title } })
-  if (error || data?.error) throw new Error(data?.error || 'Video upload could not start. Is the VdoCipher key added in Supabase?')
-  const u = data.upload as Record<string, string>
-  const form = new FormData()
-  for (const k of ['policy', 'key', 'x-amz-signature', 'x-amz-algorithm', 'x-amz-date', 'x-amz-credential']) form.append(k, u[k])
-  form.append('success_action_status', '201'); form.append('success_action_redirect', ''); form.append('file', file)
-  await new Promise<void>((res, rej) => {
-    const x = new XMLHttpRequest(); x.open('POST', u.uploadLink)
-    x.upload.onprogress = (e) => e.lengthComputable && onPct(Math.round((e.loaded / e.total) * 100))
-    x.onload = () => (x.status < 300 ? res() : rej(new Error('Upload failed. Please try again.'))); x.onerror = () => rej(new Error('Upload failed. Check your internet and try again.'))
-    x.send(form)
+// Copies old systeme.io videos into Crafted Skills' own storage, one at a time. Returns a message for the team.
+async function moveVideos(ls: LRow[], status: (s: string) => void): Promise<string> {
+  const s = await supabase()
+  for (let i = 0; i < ls.length; i++) {
+    status(`Moving ${i + 1} of ${ls.length}: ${ls[i].title}`)
+    const { data, error } = await s.functions.invoke('video-import', { body: { lesson: ls[i].id } })
+    let fail = error || data?.error ? (data?.error || 'the move could not start. Please try again.') : ''
+    // the copy runs on the server; wait until the lesson switches to the new copy (up to 10 minutes)
+    for (let t = 0; !fail && t < 120; t++) {
+      await new Promise((r) => setTimeout(r, 5000))
+      const { data: m } = await s.from('lesson_media').select('kind, move_error').eq('lesson_id', ls[i].id).single()
+      if (m?.kind === 'storage') break
+      if (m?.move_error) fail = 'the copy failed. Please try again.'
+      if (t === 119) fail = 'it is taking too long. Please try again.'
+    }
+    if (fail) return `Stopped at "${ls[i].title}" (${i} moved): ${fail}`
+  }
+  return `${ls.length} video${ls.length === 1 ? '' : 's'} moved into Crafted Skills' own storage.`
+}
+// Length of a video file in whole minutes, read in the browser before upload
+function videoMinutes(file: File): Promise<number | null> {
+  return new Promise((res) => {
+    const v = document.createElement('video'), url = URL.createObjectURL(file); v.preload = 'metadata'
+    const done = (n: number | null) => { URL.revokeObjectURL(url); res(n) }
+    v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? Math.max(1, Math.round(v.duration / 60)) : null); v.onerror = () => done(null)
+    setTimeout(() => done(null), 15000); v.src = url
   })
-  return data.videoId
+}
+// Resumable upload into the private 'videos' store (team only). Returns the stored path.
+async function uploadVideo(bundle: string, file: File, onPct: (n: number) => void): Promise<string> {
+  const sb = await supabase()
+  const { data: { session } } = await sb.auth.getSession()
+  if (!session) throw new Error('Please log in again.')
+  const ext = (file.name.match(/\.(mp4|mov|m4v|webm)$/i)?.[1] || 'mp4').toLowerCase()
+  const path = `${bundle}/${crypto.randomUUID()}.${ext}`
+  const { Upload } = await import('tus-js-client')
+  await new Promise<void>((res, rej) => {
+    const u = new Upload(file, {
+      endpoint: SB_URL.replace('.supabase.co', '.storage.supabase.co') + '/storage/v1/upload/resumable',
+      retryDelays: [0, 3000, 5000, 10000, 20000, 30000, 60000],
+      headers: { authorization: `Bearer ${session.access_token}`, 'x-upsert': 'false' },
+      uploadDataDuringCreation: true, removeFingerprintOnSuccess: true, chunkSize: 6 * 1024 * 1024,
+      metadata: { bucketName: 'videos', objectName: path, contentType: file.type || 'video/mp4', cacheControl: '3600' },
+      onProgress: (a, b) => onPct(Math.round((a / b) * 100)),
+      onError: (e) => rej(new Error(/413|too large|maximum/i.test(String(e)) ? 'This video is larger than the storage allows. Raise the file size limit in Supabase Storage settings.' : 'Upload failed. Check your internet and try again.')),
+      onSuccess: () => res(),
+    })
+    void u.findPreviousUploads().then((prev) => { if (prev.length) u.resumeFromPreviousUpload(prev[0]); u.start() })
+  })
+  return path
 }
 
 /* ---------- 3. Students ---------- */

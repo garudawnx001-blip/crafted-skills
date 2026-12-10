@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // Public project address and publishable key (safe to ship; row-level security protects the data)
-const SB_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ezucrcqmgvywneqpoewe.supabase.co'
+export const SB_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ezucrcqmgvywneqpoewe.supabase.co'
 const SB_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_xTJBP82b99HuahLN0Qd_SA_zLuPD2yv'
 export const BACKEND = import.meta.env.VITE_ACCOUNTS === '1' && import.meta.env.VITE_LOCAL !== '1'
 
