@@ -107,7 +107,7 @@ export function BundleDetail() {
   if (!b) return <NotFound />
   const live = b.courses.filter((c) => c.status === 'Available now').length
   // Courses are bought only through an approved affiliate's link; everyone else can enquire
-  const buy = ACCOUNTS && getStoredRef() ? <Link to={`/checkout/${b.slug}`} className="btn btn-p btn-block">Buy now</Link>
+  const buy = ACCOUNTS && getStoredRef() && live > 0 ? <Link to={`/checkout/${b.slug}`} className="btn btn-p btn-block">Buy now</Link>
     : <a href={waLink(`Hi Crafted Skills, I would like to join ${b.name}. Please share the details.`)} target="_blank" rel="noopener" className="btn btn-p btn-block">Enquire on WhatsApp</a>
   const includes = ['Learn in Kannada', 'Beginner-Friendly', 'Practical Learning', 'Guidance from Vaishnavi & Rachana', 'Certificate on completion', 'Lifetime access']
   return <div className="has-mbuy">

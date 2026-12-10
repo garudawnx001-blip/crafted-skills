@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { SITE, TERMS, inr } from '../data/site'
-import { Icon, Mark, Seo } from '../components/ui'
+import { Icon, Mark, Seo, waLink } from '../components/ui'
 import { BACKEND, payWithRazorpay, supabase } from '../lib/pay'
 import { couponLabel, findCoupon, getProduct, getStoredRef, ownsBundle, placeOrder, priceAfter, useStore, type Coupon, type Order } from '../lib/store'
 import { NotFound, PageHero } from './Public'
@@ -73,6 +73,8 @@ export default function Checkout() {
   const b = getProduct(slug)
   if (!b) return <NotFound />
   const owned = ownsBundle(slug, user)
+  // a bundle with no course live yet cannot be bought (nothing to watch)
+  if (!owned && !b.courses.some((c) => c.status === 'Available now')) return <><Seo title="Coming soon | Crafted Skills" /><PageHero eyebrow="Launching soon" title={b.name} lead="The courses in this bundle are being recorded. Message us on WhatsApp and we will tell you as soon as it opens." /><section className="sec tight"><div className="wrap" style={{ textAlign: 'center' }}><a href={waLink(`Hi Crafted Skills, please tell me when ${b.name} opens.`)} target="_blank" rel="noopener" className="btn btn-p">Notify me on WhatsApp</a></div></section></>
   // no prices on the site: the amount is shown only inside the payment window (Razorpay)
   if (!getStoredRef() && !owned) return <><Seo title="Checkout | Crafted Skills" /><PageHero eyebrow="Crafted Skills" title="Buy through an affiliate link" lead="Crafted Skills courses are sold through our affiliates. Open the link your affiliate shared with you, or ask us on WhatsApp." /></>
   return <>
