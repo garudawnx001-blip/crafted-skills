@@ -1,4 +1,4 @@
--- Simulation on the live database, fully undone at the end (ROLLBACK). Creates fake sign-ups for
+-- Simulation on the live database, fully undone at the end (it stops with a deliberate error that rolls everything back). Creates fake sign-ups for
 -- an old buyer, an old free student and an old affiliate, then checks what each would get.
 begin;
 create temp table r(k text, v text) on commit drop;
@@ -33,6 +33,7 @@ begin
    ('leaderboard her earned', (select string_agg(earned::text, ',') from leaderboard() where name ilike 'gavisha%')),
    ('leaderboard total', (select sum(earned) from leaderboard())::text || ' (expected 33889.80)'),
    ('her numbers due', (select coalesce(sum(commission), 0) from orders where ref_slug = s and status = 'paid' and paid_at < now() - interval '24 hours')::text);
+  -- stop here on purpose: the error message carries the results and undoes every change above
+  raise exception 'SIMULATION RESULT >> %', (select string_agg(k || ': ' || v, ' || ') from r);
 end $$;
-select string_agg(k || ': ' || v, ' || ') from r;
 rollback;
