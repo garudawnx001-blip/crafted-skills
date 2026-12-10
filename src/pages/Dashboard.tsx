@@ -258,7 +258,7 @@ export function LeaderList({ me, limit }: { me?: string; limit?: number }) {
   const row = (r: (typeof rows)[number], i: number) => <div key={r.id} className={`lb-row ${r.code === me ? 'me' : ''}`}>
     <span className="rk">{['🥇', '🥈', '🥉'][i] || i + 1}</span>{r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <span className="av" />}
     <div style={{ minWidth: 0 }}><b>{r.name}{r.code === me && ' (you)'}</b>{star?.code === r.code && <span className="badge ok" style={{ marginTop: 4, display: 'inline-block' }}>⭐ Top this month</span>}<div className="bar"><i style={{ width: `${(r.earned / top) * 100}%`, animationDelay: i * 50 + 'ms' }} /></div></div>
-    <span className="amt">{inr(r.earned)}</span></div>
+    <span className="amt">{inr(r.earned)}<small className="dim" style={{ display: 'block', fontSize: 12, fontWeight: 400 }}>{r.sales} {r.sales === 1 ? 'sale' : 'sales'}</small></span></div>
   return <div className="lb">{rewards}{shown.map(row)}{mine >= shown.length && <>{<div className="dim" style={{ textAlign: 'center' }}>…</div>}{row(rows[mine], mine)}</>}</div>
 }
 function Partner({ u }: { u: User }) {
