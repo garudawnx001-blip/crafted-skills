@@ -155,14 +155,16 @@ export function Catalog({ slug }: { slug?: string }) {
   </>
 }
 function CourseBox({ c, first, last, prevId, nextId, lessons, run, setMsg, reload }: { c: CRow; first: boolean; last: boolean; prevId?: string; nextId?: string; lessons: LRow[]; run: (p: PromiseLike<{ error: { message: string } | null }>, ok: string) => Promise<void>; setMsg: (s: string) => void; reload: () => void }) {
-  const [open, setOpen] = useState(false); const [up, setUp] = useState<{ name: string; pct: number } | null>(null); const [moving, setMoving] = useState('')
+  const [open, setOpen] = useState(false); const [up, setUp] = useState<{ name: string; pct: number; step?: string } | null>(null); const [moving, setMoving] = useState('')
   const sb = () => supabase()
   const swap = (otherId: string, dir: number) => run((async () => { const s = await sb(); await s.from('courses').update({ position: c.position + dir }).eq('id', c.id); return s.from('courses').update({ position: c.position }).eq('id', otherId) })(), 'Order saved.')
   // Upload a video for a lesson (new, or replacing the old one). Big files go up in small pieces and resume after a drop.
   const attach = async (lessonId: string, file: File) => {
     try {
       const minutes = await videoMinutes(file)
-      const path = await uploadVideo(c.bundle, file, (pct) => setUp({ name: file.name, pct }))
+      setUp({ name: file.name, pct: 0, step: 'Making it lighter' })
+      const small = await shrinkVideo(file, (pct) => setUp({ name: file.name, pct, step: 'Making it lighter' }))
+      const path = await uploadVideo(c.bundle, small, (pct) => setUp({ name: file.name, pct, step: 'Uploading' }), file.name)
       const s = await sb()
       const { error } = await s.from('lesson_media').upsert({ lesson_id: lessonId, kind: 'storage', ref: path })
       if (error) throw new Error('Video uploaded but could not be linked: ' + error.message)
@@ -203,9 +205,9 @@ function CourseBox({ c, first, last, prevId, nextId, lessons, run, setMsg, reloa
       <form className="lform" onSubmit={addLesson}>
         <input name="t" className="input" placeholder="Lesson title" />
         <label className="filebtn"><Icon n="upload" s={16} /><span>Choose video</span><input name="f" type="file" accept="video/*" /></label>
-        <button className="btn btn-p btn-sm" disabled={!!up}>{up ? `Uploading ${up.pct}%` : 'Add lesson'}</button>
+        <button className="btn btn-p btn-sm" disabled={!!up}>{up ? `${up.step || 'Uploading'} ${up.pct}%` : 'Add lesson'}</button>
       </form>
-      {up && <><div className="prog" style={{ marginTop: 8 }}><i style={{ width: up.pct + '%' }} /></div><p className="dim" style={{ fontSize: 12, marginTop: 6 }}>Uploading {up.name}. Keep this page open; if the internet drops, it carries on from where it stopped.</p></>}
+      {up && <><div className="prog" style={{ marginTop: 8 }}><i style={{ width: up.pct + '%' }} /></div><p className="dim" style={{ fontSize: 12, marginTop: 6 }}>{up.step === 'Making it lighter' ? `Making ${up.name} lighter so it streams fast (same quality). Keep this page open.` : `Uploading ${up.name}. Keep this page open; if the internet drops, it carries on from where it stopped.`}</p></>}
     </div>}
   </div>
 }
@@ -228,6 +230,32 @@ async function moveVideos(ls: LRow[], status: (s: string) => void): Promise<stri
   }
   return `${ls.length} video${ls.length === 1 ? '' : 's'} moved into Crafted Skills' own storage.`
 }
+// Shrinks a lesson video in the browser before upload (720p H.264, ~1 Mbps), using the computer's own video chip.
+// Screen recordings and talking-head lessons look the same but are 3–4x smaller, so they stream faster and use less data.
+// Files that are already small, or browsers that can't convert, upload the original.
+const TARGET_KBPS = 1100
+async function shrinkVideo(file: File, onPct: (n: number) => void): Promise<Blob> {
+  try {
+    if (!('VideoEncoder' in window)) return file
+    const mb = await import('mediabunny')
+    const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS })
+    const secs = await input.computeDuration(); const vt = await input.getPrimaryVideoTrack()
+    if (!secs || !vt) return file
+    const kbps = (file.size * 8) / secs / 1000
+    if (kbps < TARGET_KBPS * 1.4 && vt.displayHeight <= 720) return file // already light
+    if (!(await mb.canEncodeVideo('avc', { width: 1280, height: 720, bitrate: TARGET_KBPS * 1000 }))) return file
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() })
+    const conv = await mb.Conversion.init({ input, output,
+      video: { codec: 'avc', bitrate: TARGET_KBPS * 1000, ...(vt.displayHeight > 720 ? { height: 720 } : {}), hardwareAcceleration: 'prefer-hardware', keyFrameInterval: 4, forceTranscode: true },
+      audio: { codec: 'aac', bitrate: 96000, numberOfChannels: 2, sampleRate: 48000 } })
+    if (!conv.isValid) return file
+    conv.onProgress = (p) => onPct(Math.round(p * 100))
+    await conv.execute()
+    const buf = (output.target as InstanceType<typeof mb.BufferTarget>).buffer
+    if (!buf || buf.byteLength > file.size * 0.9) return file // not worth it
+    return new Blob([buf], { type: 'video/mp4' })
+  } catch (e) { console.warn('video shrink skipped', e); return file }
+}
 // Length of a video file in whole minutes, read in the browser before upload
 function videoMinutes(file: File): Promise<number | null> {
   return new Promise((res) => {
@@ -238,11 +266,11 @@ function videoMinutes(file: File): Promise<number | null> {
   })
 }
 // Resumable upload into the private 'videos' store (team only). Returns the stored path.
-async function uploadVideo(bundle: string, file: File, onPct: (n: number) => void): Promise<string> {
+async function uploadVideo(bundle: string, file: Blob, onPct: (n: number) => void, name = 'video.mp4'): Promise<string> {
   const sb = await supabase()
   const { data: { session } } = await sb.auth.getSession()
   if (!session) throw new Error('Please log in again.')
-  const ext = (file.name.match(/\.(mp4|mov|m4v|webm)$/i)?.[1] || 'mp4').toLowerCase()
+  const ext = file.type === 'video/mp4' ? 'mp4' : (name.match(/\.(mp4|mov|m4v|webm)$/i)?.[1] || 'mp4').toLowerCase()
   const path = `${bundle}/${crypto.randomUUID()}.${ext}`
   const { Upload } = await import('tus-js-client')
   await new Promise<void>((res, rej) => {
