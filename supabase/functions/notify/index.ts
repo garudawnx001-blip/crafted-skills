@@ -19,9 +19,8 @@ const page = (title: string, body: string, cta?: [string, string]) => `<!doctype
 ${cta ? `<p style="margin:22px 0 4px"><a href="${cta[1]}" style="background:#4b1f8f;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;display:inline-block;font-weight:700">${esc(cta[0])}</a></p>` : ''}</div>
 <p style="font-size:12px;color:#7a6f8c;margin-top:16px">Crafted Skills · Learn digital skills in Kannada · <a href="${SITE}" style="color:#7a6f8c">${SITE.replace(/^https?:\/\//, '')}</a></p></div></body></html>`
 
-const claimed: string[] = []
 // Claims an email so it is sent only once; if sending then fails, the claim is released so the next event retries it.
-async function once(key: string) { const { error } = await db.from('notifications_sent').insert({ key }); if (!error) claimed.push(key); return !error }
+async function once(claimed: string[], key: string) { const { error } = await db.from('notifications_sent').insert({ key }); if (!error) claimed.push(key); return !error }
 async function send(to: string | null | undefined, subject: string, html: string) {
   if (!to) return
   await mailer.sendMail({ from: `Crafted Skills <${FROM}>`, to, subject, html })
@@ -36,22 +35,22 @@ async function bundleName(slug: string) {
   return data?.name || slug
 }
 
-async function handle(kind: string, id: string) {
+async function handle(kind: string, id: string, claimed: string[]) {
   if (kind === 'application') {
     const { data: a } = await db.from('affiliates').select('user_id, status, full_name, phone, city, slug, reason').eq('user_id', id).maybeSingle()
     if (!a) return 'missing'
     const p = await profile(a.user_id)
-    if (a.status === 'pending' && await once(`app:${id}:${a.full_name}`)) {
+    if (a.status === 'pending' && await once(claimed, `app:${id}:${a.full_name}`)) {
       await send(TEAM, `New affiliate application: ${a.full_name}`, page('New affiliate application',
         `<p><b>${esc(a.full_name)}</b> applied to become an affiliate.</p><p>Phone: ${esc(a.phone)}<br>City: ${esc(a.city)}<br>Email: ${esc(p?.email)}</p>`,
         ['Review application', `${SITE}/#/manage/affiliates/${id}`]))
     }
-    if (a.status === 'approved' && await once(`app:${id}:approved`)) {
+    if (a.status === 'approved' && await once(claimed, `app:${id}:approved`)) {
       await send(p?.email, 'You are now a Crafted Skills affiliate', page(`Welcome aboard, ${a.full_name}!`,
         `<p>Your affiliate application is approved. Share your link and earn <b>60%</b> on every course bought through it.</p><p>Your link: <a href="${SITE}/r/${a.slug}">${SITE.replace(/^https?:\/\//, '')}/r/${esc(a.slug)}</a></p><p>Earnings are paid every 15 days once you have ₹500 or more.</p>`,
         ['Open my affiliate dashboard', `${SITE}/#/partner`]))
     }
-    if (a.status === 'rejected' && await once(`app:${id}:rejected`)) {
+    if (a.status === 'rejected' && await once(claimed, `app:${id}:rejected`)) {
       await send(p?.email, 'About your Crafted Skills affiliate application', page('Application update',
         `<p>Thank you for applying, ${esc(a.full_name)}. We could not approve your application this time.</p>${a.reason ? `<p>Reason: ${esc(a.reason)}</p>` : ''}<p>You can reply to this email if you have questions.</p>`))
     }
@@ -61,7 +60,7 @@ async function handle(kind: string, id: string) {
     const { data: o } = await db.from('orders').select('id, user_id, bundle, amount, ref_slug, commission, status, method').eq('id', id).maybeSingle()
     if (!o || o.method === 'systeme.io' || o.method === 'enrolment') return 'skip'
     const name = await bundleName(o.bundle); const buyer = await profile(o.user_id)
-    if (o.status === 'paid' && await once(`order:${id}:paid`)) {
+    if (o.status === 'paid' && await once(claimed, `order:${id}:paid`)) {
       await send(buyer?.email, `Payment received – ${name}`, page('Thank you for your purchase!',
         `<p>Hi ${esc(buyer?.name || 'there')}, your payment of <b>${inr(o.amount)}</b> for <b>${esc(name)}</b> is confirmed.</p><p>Order ID: ${esc(o.id)}</p><p>All lessons are now open in your account.</p>`,
         ['Start learning', `${SITE}/#/dashboard/learn/${o.bundle}`]))
@@ -76,12 +75,12 @@ async function handle(kind: string, id: string) {
           ['See my earnings', `${SITE}/#/partner`]))
       }
     }
-    if (o.status === 'refund_requested' && await once(`order:${id}:refund_requested`)) {
+    if (o.status === 'refund_requested' && await once(claimed, `order:${id}:refund_requested`)) {
       await send(TEAM, `Refund requested: ${name}`, page('Refund requested',
         `<p>${esc(buyer?.name)} (${esc(buyer?.email)}) asked for a refund of <b>${inr(o.amount)}</b> for ${esc(name)}.</p><p>Order ID: ${esc(o.id)}</p>`,
         ['Review refunds', `${SITE}/#/manage/orders`]))
     }
-    if (o.status === 'refunded' && await once(`order:${id}:refunded`)) {
+    if (o.status === 'refunded' && await once(claimed, `order:${id}:refunded`)) {
       await send(buyer?.email, `Refund approved – ${name}`, page('Your refund is approved',
         `<p>Hi ${esc(buyer?.name || 'there')}, your refund of <b>${inr(o.amount)}</b> for ${esc(name)} is approved. It usually reaches your account in 5–7 working days.</p><p>Order ID: ${esc(o.id)}</p>`))
     }
@@ -89,7 +88,7 @@ async function handle(kind: string, id: string) {
   }
   if (kind === 'payout') {
     const { data: p } = await db.from('payouts').select('id, affiliate, amount, utr, paid_to').eq('id', id).maybeSingle()
-    if (!p || !(await once(`payout:${id}`))) return 'skip'
+    if (!p || !(await once(claimed, `payout:${id}`))) return 'skip'
     const { data: a } = await db.from('affiliates').select('full_name').eq('user_id', p.affiliate).maybeSingle()
     const ap = await profile(p.affiliate)
     await send(ap?.email, `Payout sent: ${inr(p.amount)}`, page('Your payout is on its way',
@@ -99,7 +98,7 @@ async function handle(kind: string, id: string) {
   }
   if (kind === 'message') {
     const { data: m } = await db.from('messages').select('id, name, email, subject, message').eq('id', id).maybeSingle()
-    if (!m || !(await once(`message:${id}`))) return 'skip'
+    if (!m || !(await once(claimed, `message:${id}`))) return 'skip'
     await mailer.sendMail({ from: `Crafted Skills website <${FROM}>`, to: TEAM, replyTo: m.email, subject: `Website message: ${m.subject || m.name}`,
       html: page('New message from the website', `<p><b>${esc(m.name)}</b> (${esc(m.email)})</p><p style="white-space:pre-wrap">${esc(m.message)}</p><p style="color:#7a6f8c">Reply to this email to answer them directly.</p>`) })
     return 'ok'
@@ -111,9 +110,9 @@ Deno.serve(async (req) => {
   try {
     const { kind, id } = await req.json()
     if (typeof kind !== 'string' || id == null) return new Response('bad request', { status: 400 })
-    claimed.length = 0
+    const claimed: string[] = []
     let r: string
-    try { r = await handle(kind, String(id)) } catch (e) {
+    try { r = await handle(kind, String(id), claimed) } catch (e) {
       if (claimed.length) await db.from('notifications_sent').delete().in('key', claimed)
       throw e
     }
