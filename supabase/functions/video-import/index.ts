@@ -1,7 +1,18 @@
 // Team only: copies one lesson's video from the old systeme.io storage into Crafted Skills' own private
 // 'videos' store, then points the lesson at the new copy. The file streams server to server.
 // Body: { lesson: uuid }
-import { admin, cors, env, json, userFrom } from '../_shared/util.ts'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
+// Self-contained (no shared imports) so it can also be deployed from the Supabase dashboard editor.
+const ORIGINS = ['https://craftedskills.in', 'https://www.craftedskills.in', 'https://crafted-skills.vercel.app', 'https://garudawnx001-blip.github.io', 'http://localhost:4173', 'http://localhost:5173']
+const cors = (req: Request) => { const o = req.headers.get('origin') || ''; return { 'Access-Control-Allow-Origin': ORIGINS.includes(o) ? o : ORIGINS[0], 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' } }
+const json = (req: Request, body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors(req), 'Content-Type': 'application/json' } })
+const env = (k: string) => { const v = Deno.env.get(k); if (!v) throw new Error(`Missing secret ${k}`); return v }
+const admin = () => createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+async function userFrom(req: Request, db: ReturnType<typeof admin>) {
+  const jwt = (req.headers.get('authorization') || '').replace(/^Bearer /, ''); if (!jwt) return null
+  const { data } = await db.auth.getUser(jwt); return data.user ?? null
+}
 
 const OLD_HOSTS = ['d1yei2z3i6k35z.cloudfront.net']
 
