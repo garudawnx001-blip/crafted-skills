@@ -204,7 +204,7 @@ export function placeOrder(slug: string, method: string, couponCode?: string): O
   const o: Order = { id: 'CS' + Date.now().toString().slice(-8), userId: u.id, bundle: slug, amount: b.price, method, refCode: ref, status: 'paid', createdAt: Date.now(), paymentId: 'pay_test_' + Math.random().toString(36).slice(2, 12) }
   const cp = couponCode ? findCoupon(couponCode) : undefined
   if (cp) { o.coupon = cp.code; o.listPrice = b.price; o.amount = priceAfter(b.price, cp) }
-  if (ref) o.commission = Math.round(o.amount * COMMISSION)
+  if (ref) o.commission = Math.round(o.amount * COMMISSION * 100) / 100 // to the paisa, same as the server
   db.orders.push(o); commit(); return o
 }
 export function requestRefund(id: string) { if (REMOTE) return r_rpc('request_refund', { p_order: id }); const o = db.orders.find((x) => x.id === id); if (o) { o.status = 'refund-requested'; commit() } }
