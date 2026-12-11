@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ABOUT, ALL_SKILLS, BUNDLES, FAQ, FOUNDERS, HOME, SITE, TESTIMONIALS, WHO, WHY } from '../data/site'
 import { Count, GrowIn, Orbit, Parallax, Rail, ScrollWords, SplitH, useHeroScroll } from '../components/motion'
 import { BundleCard, Icon, Mark, Seo } from '../components/ui'
+import { useStore } from '../lib/store'
 
 const d = (ms: number) => ({ ['--d' as string]: ms + 'ms' })
 /* headline words rise one by one from behind a mask */
@@ -84,6 +85,7 @@ const whoIcon: Record<string, string> = { home: 'home', cap: 'cap', case: 'case'
 
 export default function Home() {
   useHeroScroll()
+  useStore() // re-render when the live course list (Available now / Coming Soon) arrives
   return <>
     <div className="sprog" aria-hidden="true" />
     <Seo title="Crafted Skills (CraftedSkills) | Learn Digital Skills in Kannada" desc="Crafted Skills – learn practical digital skills in Kannada and build your dreams from home. Course bundles in Kannada, by founders Vaishnavi and Rachana. Karnataka." />

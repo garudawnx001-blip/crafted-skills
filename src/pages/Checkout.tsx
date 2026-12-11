@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { SITE, TERMS, inr } from '../data/site'
 import { Icon, Mark, Seo, waLink } from '../components/ui'
 import { BACKEND, payWithRazorpay, supabase } from '../lib/pay'
-import { couponLabel, findCoupon, getProduct, getStoredRef, ownsBundle, placeOrder, priceAfter, useStore, type Coupon, type Order } from '../lib/store'
+import { couponLabel, findCoupon, getProduct, getStoredRef, ownsBundle, placeOrder, priceAfter, refreshAll, useStore, type Coupon, type Order } from '../lib/store'
 import { NotFound, PageHero } from './Public'
 
 const METHODS = ['UPI', 'Card', 'Netbanking', 'Wallet'] as const
@@ -67,8 +67,13 @@ export default function Checkout() {
   const pay = async () => {
     if (!BACKEND) return setOpen(true)
     setBusy(true); setPayErr('')
-    try { await payWithRazorpay({ bundle: slug, ref: getStoredRef() || '', coupon: cp?.code }); nav('/dashboard/learning?paid=1') }
-    catch (e) { setPayErr((e as Error).message) } finally { setBusy(false) }
+    try { await payWithRazorpay({ bundle: slug, ref: getStoredRef() || '', coupon: cp?.code }); await refreshAll(); nav('/dashboard/learning?paid=' + slug) }
+    catch (e) {
+      const msg = (e as Error).message
+      // money was taken but the instant check did not answer: the learning page keeps checking until the webhook records it
+      if (msg.startsWith('Payment received')) return nav('/dashboard/learning?paid=' + slug)
+      setPayErr(msg)
+    } finally { setBusy(false) }
   }
   const b = getProduct(slug)
   if (!b) return <NotFound />

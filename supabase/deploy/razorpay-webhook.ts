@@ -46,7 +46,7 @@ export const COMMISSION = 0.6 // direct seller only
 export async function markOrderPaid(db: SupabaseClient, rzpOrderId: string, paymentId: string, method?: string) {
   const { data } = await db.from('orders')
     .update({ status: 'paid', paid_at: new Date().toISOString(), razorpay_payment_id: paymentId, method: method ?? null })
-    .eq('razorpay_order_id', rzpOrderId).eq('status', 'created').select('id').maybeSingle()
+    .eq('razorpay_order_id', rzpOrderId).in('status', ['created', 'failed']).select('id').maybeSingle()
   return data?.id as string | undefined
 }
 

@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
 
     const { data: order } = await db.from('orders').select('id, user_id, status').eq('razorpay_order_id', o).maybeSingle()
     if (!order || order.user_id !== user.id) return json(req, { error: 'Order not found.' }, 404)
-    if (order.status === 'created') await markOrderPaid(db, o, p)
+    if (order.status === 'created' || order.status === 'failed') await markOrderPaid(db, o, p) // a buyer can retry after a failed attempt on the same order
     return json(req, { ok: true, order: order.id })
   } catch (e) {
     console.error(e); return json(req, { error: 'Something went wrong. If money was taken, contact us with your payment reference.' }, 500)
