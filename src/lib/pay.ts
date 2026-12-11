@@ -34,9 +34,10 @@ export async function payWithRazorpay(opts: { bundle: string; ref: string; coupo
   if (made.error || made.data?.error) throw new Error(made.data?.error || (await made.error?.context?.json?.().catch(() => null))?.error || 'Payment could not be started.')
   const o = made.data
   return new Promise((resolve, reject) => {
+    let failed = false
     const rzp = new window.Razorpay!({
       key: o.key, order_id: o.order_id, amount: o.amount, currency: o.currency,
-      name: 'Crafted Skills', description: o.bundle, image: `${location.origin}/img/icon-192.png`,
+      name: 'Crafted Skills', description: o.bundle, image: `${location.origin}${import.meta.env.BASE_URL}icon-192.png`,
       prefill: o.prefill, theme: { color: '#3a0a80' }, notes: { receipt: o.receipt },
       handler: async (r: RzpResponse) => {
         const v = await sb.functions.invoke('verify-payment', { body: r })
@@ -44,9 +45,10 @@ export async function payWithRazorpay(opts: { bundle: string; ref: string; coupo
         if (v.error || v.data?.error) reject(new Error('Payment received, but confirmation is taking a moment. Your course will appear in your dashboard shortly.'))
         else resolve({ order: v.data.order })
       },
-      modal: { ondismiss: () => reject(new Error('Payment cancelled.')) },
+      modal: { ondismiss: () => reject(new Error(failed ? 'Payment failed. No money was taken; please try again.' : 'Payment cancelled.')) },
     })
-    rzp.on('payment.failed', () => reject(new Error('Payment failed. No money was taken; please try again.')))
+    // Razorpay keeps its window open after a failed attempt so the buyer can retry; only closing it ends the flow
+    rzp.on('payment.failed', () => { failed = true })
     rzp.open()
   })
 }

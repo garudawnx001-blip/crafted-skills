@@ -46,7 +46,7 @@ export const COMMISSION = 0.6 // direct seller only
 export async function markOrderPaid(db: SupabaseClient, rzpOrderId: string, paymentId: string, method?: string) {
   const { data } = await db.from('orders')
     .update({ status: 'paid', paid_at: new Date().toISOString(), razorpay_payment_id: paymentId, method: method ?? null })
-    .eq('razorpay_order_id', rzpOrderId).eq('status', 'created').select('id').maybeSingle()
+    .eq('razorpay_order_id', rzpOrderId).in('status', ['created', 'failed']).select('id').maybeSingle()
   return data?.id as string | undefined
 }
 
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
 
     const { data: order } = await db.from('orders').select('id, user_id, status').eq('razorpay_order_id', o).maybeSingle()
     if (!order || order.user_id !== user.id) return json(req, { error: 'Order not found.' }, 404)
-    if (order.status === 'created') await markOrderPaid(db, o, p)
+    if (order.status === 'created' || order.status === 'failed') await markOrderPaid(db, o, p) // a buyer can retry after a failed attempt on the same order
     return json(req, { ok: true, order: order.id })
   } catch (e) {
     console.error(e); return json(req, { error: 'Something went wrong. If money was taken, contact us with your payment reference.' }, 500)

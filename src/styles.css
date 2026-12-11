@@ -1338,6 +1338,33 @@ textarea.input{height:auto;min-height:130px;padding:14px 16px;resize:vertical}
 .dtop{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .dtop .seg{margin:0}
 /* bundle banners carry their name on the left: keep it in frame */
-.catcard img{object-position:left center}
+.catcard img{aspect-ratio:1200/391;object-position:left center} /* banners are 1200x391: show them whole */
 /* leaderboard: initials when there is no photo */
 span.av{display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--indigo)}
+/* lesson player: start/continue screen, up-next card, lesson nav, full-window view for phones */
+.lidle{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;padding:16px;text-align:center;color:#fff;background:linear-gradient(160deg,#2a0870,#120430)}
+.lidle p{color:#d6c6f5;margin:0;font-size:14.5px}
+.lidle .btn{max-width:100%;white-space:normal}
+.lnext{position:absolute;z-index:4;right:12px;bottom:56px;max-width:min(320px,calc(100% - 24px));background:rgba(18,4,48,.92);color:#fff;border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.lnext small{color:#cbb8f5;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.lnext b{font-size:14.5px;line-height:1.3}
+.lnext div{display:flex;gap:8px;flex-wrap:wrap}
+.lnext .lstay{color:#fff;border-color:rgba(255,255,255,.4)}
+.lnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lnav small{color:var(--muted);font-size:13px;text-align:center}
+.lscreen.lfake{position:fixed;inset:0;z-index:1000;border-radius:0;aspect-ratio:auto;background:#000;display:grid;place-items:center}
+.lscreen.lfake video{height:100%;max-height:100dvh}
+@media (max-width:480px){.lnext{bottom:48px;right:8px;padding:10px 12px}.lnav .btn{padding-inline:12px}}
+
+/* certificate print / save as PDF */
+@media print {
+  body.printcert * { visibility: hidden !important; }
+  body.printcert .printme, body.printcert .printme * { visibility: visible !important; }
+  body.printcert .printme { position: fixed; inset: 0; margin: auto; width: 92%; height: fit-content; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { size: landscape; margin: 12mm; }
+}
+
+/* slim course bar shown above the lesson player instead of the big placeholder screen */
+.cbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 14px; border-radius: 16px; background: var(--lav, #efe8fb); }
+.cbar b { display: block; font-size: 17px; color: var(--ink); }
+.cbar small { color: var(--muted); font-size: 13px; }

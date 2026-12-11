@@ -7,7 +7,7 @@ import { BUNDLES, SITE, inr, type Bundle } from '../data/site'
 import { Brand, Icon, Mark, PasswordInput, Seo, Toast, waLink } from '../components/ui'
 import { Count } from '../components/motion'
 import {
-  COMMISSION, REMOTE, affiliateStats, couponLabel, couponUses, saveCoupon, setBlocked, toggleCoupon, changePassword, decideApplication, deleteCourse, getProduct, leaderboard, logOut, markPaid, mask, monthly, requestRefund, resolveRefund,
+  COMMISSION, REMOTE, refreshAll, affiliateStats, couponLabel, couponUses, saveCoupon, setBlocked, toggleCoupon, changePassword, decideApplication, deleteCourse, getProduct, leaderboard, logOut, markPaid, mask, monthly, requestRefund, resolveRefund,
   saveCourse, setCourseStatus, startCourse, completeCourse, saveNote, updateProfile, useStore, type SellerCourse, type User,
   MIN_PAYOUT,
 } from '../lib/store'
@@ -126,9 +126,18 @@ function BundleRow({ u, b }: { u: User; b: Bundle }) {
 
 function Learning({ u }: { u: User }) {
   const { owned } = useMine(u); const [q] = useSearchParams()
+  const paid = q.get('paid') || q.get('new'); const got = !!paid && owned.some((b) => b.slug === paid)
+  const [waited, setWaited] = useState(0)
+  // right after a real payment the order can take a few seconds to be recorded: keep checking for about a minute
+  useEffect(() => {
+    if (!paid || got || waited >= 15) return
+    const t = setTimeout(() => { void refreshAll().finally(() => setWaited((w) => w + 1)) }, 4000)
+    return () => clearTimeout(t)
+  }, [paid, got, waited])
   return <>
     <Top title="My learning" sub="All your bundles and courses in one place." />
-    {q.get('new') && <div className="alert ok" style={{ marginBottom: 16 }}>Payment successful — {getProduct(q.get('new')!)?.name} is unlocked. Enjoy learning!</div>}
+    {paid && got && <div className="alert ok" style={{ marginBottom: 16 }}>Payment successful. {getProduct(paid)?.name} is unlocked. Enjoy learning!</div>}
+    {paid && !got && <div className="alert info" style={{ marginBottom: 16 }} role="status">{waited < 15 ? 'Payment received. Confirming it with the bank, this usually takes a few seconds…' : `Your payment is still being confirmed. If ${getProduct(paid)?.name || 'your bundle'} doesn't appear soon, message us on WhatsApp with your payment ID.`}</div>}
     {owned.length ? <div style={{ display: 'grid', gap: 12 }}>{owned.map((b) => <BundleRow key={b.slug} u={u} b={b} />)}</div>
       : <div className="panel"><Empty icon="book" title="No bundles yet" text="When you enroll in a bundle, its courses appear here."><Link to="/courses" className="btn btn-p">Explore Our Courses</Link></Empty></div>}
   </>
@@ -137,7 +146,7 @@ function Learning({ u }: { u: User }) {
 function Player({ u, slug }: { u: User; slug: string }) {
   const { owned } = useMine(u); const b = owned.find((x) => x.slug === slug)
   const [cur, setCur] = useState(() => b?.courses.find((c) => c.status === 'Available now')?.name || b?.courses[0]?.name || '')
-  const [tab, setTab] = useState<'overview' | 'notes' | 'help'>('overview')
+  const [tab, setTab] = useState<'overview' | 'notes' | 'help'>('overview'); const [withLessons, setWithLessons] = useState('')
   const [note, setNote] = useState(u.notes?.[cur] || ''); const [toast, setToast] = useState('')
   useEffect(() => { setNote(u.notes?.[cur] || '') }, [cur]) // eslint-disable-line
   if (!b) return <Navigate to="/dashboard/learning" replace />
@@ -149,12 +158,14 @@ function Player({ u, slug }: { u: User; slug: string }) {
     <Top title={b.name} sub={<Link to="/dashboard/learning" className="link">← My learning</Link>} right={<div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><div className="pring" style={{ width: 52, height: 52, ['--pv' as string]: p, background: 'conic-gradient(var(--indigo) calc(var(--pv) * 1%), var(--lav) 0)' }}><b style={{ width: 40, height: 40, fontSize: 12 }}>{p}%</b></div><span className="muted" style={{ fontSize: 14 }}>bundle progress</span></div>} />
     <div className="player">
       <div>
-        <div className="screen"><div><Mark /><h3 className="h3">{c.name}</h3>
+        {withLessons === c.name ? <div className="cbar"><div><b>{c.name}</b><small>Mark the course complete when you finish to get your certificate.</small></div>
+          <button className="btn btn-p btn-sm" disabled={done(c.name)} onClick={() => { completeCourse(c.name); setToast('Course completed — certificate unlocked 🎉') }}>{done(c.name) ? 'Completed ✓' : 'Mark as complete'}</button></div>
+        : <div className="screen"><div><Mark /><h3 className="h3">{c.name}</h3>
           <p style={{ maxWidth: 440, margin: '10px auto 0' }}>{isLive ? 'Pick a lesson below to watch. Mark the course complete when you finish to get your certificate.' : 'This course is coming soon. It unlocks here automatically on release.'}</p>
           {isLive && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
             {!u.started?.includes(c.name) && <button className="btn btn-w btn-sm" onClick={() => startCourse(c.name)}>Start course</button>}
-            <button className="btn btn-o btn-sm" disabled={done(c.name)} onClick={() => { completeCourse(c.name); setToast('Course completed — certificate unlocked 🎉') }}>{done(c.name) ? 'Completed ✓' : 'Mark as complete'}</button></div>}</div></div>
-        {BACKEND && isLive && <Lessons bundle={b.slug} course={c.name} />}
+            <button className="btn btn-o btn-sm" disabled={done(c.name)} onClick={() => { completeCourse(c.name); setToast('Course completed — certificate unlocked 🎉') }}>{done(c.name) ? 'Completed ✓' : 'Mark as complete'}</button></div>}</div></div>}
+        {BACKEND && isLive && <Lessons bundle={b.slug} course={c.name} onCount={(n) => setWithLessons(n ? c.name : '')} onPlay={() => { if (!u.started?.includes(c.name)) startCourse(c.name) }} />}
         <div className="ptabs" role="tablist">{([['overview', 'Overview'], ['notes', 'My notes'], ['help', 'Ask mentor']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'overview' && <div><h2 className="h3" style={{ fontSize: 24 }}>{c.name}</h2><p className="muted" style={{ marginTop: 8 }}>Learn {c.name} in Kannada — beginner-friendly and practical, at your own pace. Part of {b.name}.</p>
           <div className="chips" style={{ marginTop: 14 }}><span className="chip">Kannada</span><span className="chip">Beginner-Friendly</span><span className={`chip ${isLive ? 'live' : ''}`}>{c.status}</span></div></div>}
@@ -193,6 +204,13 @@ function Purchases({ u }: { u: User }) {
   </>
 }
 
+// prints only the chosen certificate; "Save as PDF" in the print window gives the learner a file
+function printCert(el: Element) {
+  el.classList.add('printme'); document.body.classList.add('printcert')
+  const done = () => { el.classList.remove('printme'); document.body.classList.remove('printcert'); removeEventListener('afterprint', done) }
+  addEventListener('afterprint', done); print()
+}
+
 function Certificates({ u }: { u: User }) {
   const { owned } = useMine(u); const list = u.done || []
   return <><Top title="Certificates" sub="Earned when you complete a course." />
@@ -201,7 +219,9 @@ function Certificates({ u }: { u: User }) {
         <div><div className="dim" style={{ fontSize: 12, letterSpacing: '.16em', textTransform: 'uppercase' }}>Certificate of completion</div><h4>{u.name}</h4><div className="muted" style={{ fontSize: 14 }}>has completed <b style={{ color: 'var(--ink)' }}>{d.name}</b></div></div>
         <div className="csigs">{[['Trainer', 'Vaishnavi & Rachana'], ['Founder', 'Vaishnavi'], ['Co-founder', 'Rachana']].map(([r, n]) => <span key={r}><i>{n}</i><small>{r}</small></span>)}</div>
         <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>Awarded {fmtDate(d.at)}</div></div>
-      <a className="btn btn-g btn-sm" style={{ marginTop: 14 }} target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`I completed ${d.name} with Crafted Skills 🎉`)}`}>Share on WhatsApp</a>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+        <button className="btn btn-p btn-sm" onClick={(e) => printCert(e.currentTarget.closest('.panel')!.querySelector('.cert')!)}>Download / print</button>
+        <a className="btn btn-g btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`I completed ${d.name} with Crafted Skills 🎉`)}`}>Share on WhatsApp</a></div>
     </div>)}</div>
       : <div className="panel"><Empty icon="award" title="No certificates yet" text={owned.length ? 'Open a course and mark it complete — your Crafted Skills certificate appears here, ready to share.' : 'Enroll in a bundle and complete a course to earn your first certificate.'}>{owned.length ? <Link to="/dashboard/learning" className="btn btn-p">Go to my learning</Link> : <Link to="/courses" className="btn btn-p">Explore Our Courses</Link>}</Empty></div>}</>
 }
