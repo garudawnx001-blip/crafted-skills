@@ -301,10 +301,11 @@ function Board({ u }: { u: User }) {
 }
 function Payouts({ u }: { u: User }) {
   const s = affiliateStats(u.refCode); const bk = u.aff!.bank
+  const na = <span className="dim">Not added yet</span>
   return <><Top title="Payouts" sub="Crafted Skills transfers your commission to the account below every 15 days." />
     <div className="g2">
       <div className="panel"><h2>Payout account</h2>
-        <dl className="jsum" style={{ display: 'block' }}><dl style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}><dt>Name</dt><dd>{bk.holder}</dd><dt>Account</dt><dd className="reveal">{mask(bk.account)}</dd><dt>IFSC</dt><dd>{bk.ifsc}</dd><dt>UPI</dt><dd>{bk.upi}</dd></dl></dl>
+        <dl className="jsum" style={{ display: 'block' }}><dl style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}><dt>Name</dt><dd>{bk.holder || na}</dd><dt>Account</dt><dd className="reveal">{mask(bk.account) || na}</dd><dt>IFSC</dt><dd>{bk.ifsc || na}</dd><dt>UPI</dt><dd>{bk.upi || na}</dd></dl></dl>
         <p className="dim" style={{ fontSize: 13, marginTop: 14 }}>To change these details, <a className="link" href={waLink('Hi Crafted Skills, I want to change my affiliate payout account.')} target="_blank" rel="noopener">message us on WhatsApp</a>. Changes are verified again for your safety.</p></div>
       <div className="panel"><h2>Payout history</h2><div className="kpis" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: 16 }}><Kpi l="Paid to you" v={inr(s.paid)} /><Kpi l="To be paid" v={inr(s.due + s.hold)} e="Paid every 15 days" /></div>
         {s.payouts.length ? <table className="table"><thead><tr><th>Date</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{[...s.payouts].reverse().map((p) => <tr key={p.id}><td>{fmtDate(p.at)}</td><td><b>{inr(p.amount)}</b><div className="dim" style={{ fontSize: 12 }}>{p.orderIds.length} sale{p.orderIds.length > 1 ? 's' : ''} · {p.to}</div></td><td>{p.utr || '—'}</td></tr>)}</tbody></table>
