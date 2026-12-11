@@ -244,6 +244,7 @@ function useCopy() {
 }
 export function MonthChart({ data }: { data: { l: string; v: number }[] }) {
   const max = Math.max(1, ...data.map((d) => d.v))
+  if (!data.some((d) => d.v > 0)) return <p className="dim" style={{ margin: '8px 0' }}>No commission from new-site sales in the last {data.length} months yet.</p>
   return <div className="mchart" style={{ ['--n' as string]: data.length }} role="img" aria-label={'Commission by month: ' + data.map((d) => `${d.l} ${inr(d.v)}`).join(', ')}>
     {data.map((d, i) => <div key={i}>{d.v > 0 && <em>{inr(d.v)}</em>}<i style={{ height: `${Math.max(3, (d.v / max) * 78)}%`, animationDelay: i * 60 + 'ms' }} /><span>{d.l}</span></div>)}
   </div>
@@ -256,7 +257,7 @@ export function LeaderList({ me, limit }: { me?: string; limit?: number }) {
   const mine = me ? rows.findIndex((r) => r.code === me) : -1
   const star = rows.reduce((b, r) => (r.month > (b?.month || 0) ? r : b), undefined as (typeof rows)[number] | undefined)
   const row = (r: (typeof rows)[number], i: number) => <div key={r.id} className={`lb-row ${r.code === me ? 'me' : ''}`}>
-    <span className="rk">{['🥇', '🥈', '🥉'][i] || i + 1}</span>{r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <span className="av" />}
+    <span className="rk">{['🥇', '🥈', '🥉'][i] || i + 1}</span>{r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <span className="av" aria-hidden="true">{r.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>}
     <div style={{ minWidth: 0 }}><b>{r.name}{r.code === me && ' (you)'}</b><div className="lb-meta"><span>{r.sales} {r.sales === 1 ? 'sale' : 'sales'}</span>{star?.code === r.code && <span className="badge ok">⭐ Top this month</span>}</div><div className="bar"><i style={{ width: `${(r.earned / top) * 100}%`, animationDelay: i * 50 + 'ms' }} /></div></div>
     <span className="amt">{inr(r.earned)}</span></div>
   return <div className="lb">{rewards}{shown.map(row)}{mine >= shown.length && <>{<div className="dim" style={{ textAlign: 'center' }}>…</div>}{row(rows[mine], mine)}</>}</div>

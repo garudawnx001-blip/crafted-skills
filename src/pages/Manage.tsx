@@ -87,7 +87,7 @@ export function BusinessOverview() {
   ].filter(Boolean) as { to: string; text: string }[]
   return <>
     <Head title="Business overview" sub={`Today · ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}`}
-      right={<div className="seg" style={{ gridTemplateColumns: 'repeat(3,1fr)', width: 220 }}>{([7, 30, 90] as const).map((d) => <button key={d} className={range === d ? 'on' : ''} onClick={() => setRange(d)}>{d} days</button>)}</div>} />
+      right={<div className="seg" style={{ gridTemplateColumns: 'repeat(3,1fr)', width: 264 }}>{([7, 30, 90] as const).map((d) => <button key={d} className={range === d ? 'on' : ''} style={{ whiteSpace: 'nowrap' }} onClick={() => setRange(d)}>{d} days</button>)}</div>} />
     {todo.length > 0 && <div className="mtodo">{todo.map((t) => <Link key={t.to} to={t.to}><Icon n="bell" s={16} />{t.text}<span>→</span></Link>)}</div>}
     <div className="mstats">
       <Stat l={`Revenue · ${range} days`} v={inr(sum(cur))} e={growth === null ? `${cur.length} orders` : <span className={growth >= 0 ? 'gup' : 'gdown'}>{growth >= 0 ? '▲' : '▼'} {Math.abs(growth)}% vs previous {range} days</span>} tone="up" />

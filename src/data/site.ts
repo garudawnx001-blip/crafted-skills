@@ -20,7 +20,7 @@ export const SITE = {
 export const HOME = {
   heroTitle: 'Learn Digital Skills in Kannada and Build Your Dreams from Home.',
   heroIntro:
-    "Discover practical digital skills with Crafted Skills. Learn in Kannada, build your confidence, and explore new opportunities from the comfort of your home. Whether you're a homemaker, beginner,or aspiring entrepreneur, your journey starts here.",
+    "Discover practical digital skills with Crafted Skills. Learn in Kannada, build your confidence, and explore new opportunities from the comfort of your home. Whether you're a homemaker, beginner, or aspiring entrepreneur, your journey starts here.",
   introTitle: 'Skills That Open New Possibilities',
   introText:
     'At Crafted Skills, we believe learning should be accessible, practical, and easy to understand. We offer digital-skills learning in Kannada to help people take their first steps, discover what they can do, and move towards their personal and professional goals.',
@@ -68,7 +68,7 @@ export const BUNDLES: Bundle[] = [
   { slug: 'crafted-passion', name: 'Crafted Passion', price: 13499, image: 'img/b-passion.webp', tint: '#c8dcff',
     courses: [c('Tailoring'), c('Embroidery'), c('Aari Work'), c('Content Writing with AI', true)] },
   { slug: 'crafted-beauty-and-creation', name: 'Crafted Beauty and Creation', price: 14999, image: 'img/b-beauty-creation.webp', tint: '#ffd0c4',
-    courses: [c('Content Creation'), c('Make-Up'), c('Mehandi')] },
+    courses: [c('Content Creation', true), c('Make-Up'), c('Mehandi')] },
 ]
 
 export const bundleBySlug = (s: string) => BUNDLES.find((b) => b.slug === s)
